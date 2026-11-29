@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
 import type { Page, SearchResult } from '../types';
+import { QuestionMain, QuestionRow } from '../components/QuestionRow';
+import { PAGE_SIZE, clampPage, safePage } from '../lib/paging';
 
 /**
  * 搜索页（T3-10）：关键词全文检索 + 标签/未回答/悬赏筛选 + 四种排序 + 分页。
@@ -18,8 +20,6 @@ const SORTS = [
   ['hot', '得分最高'],
 ] as const;
 
-const PAGE_SIZE = 20;
-
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
 
@@ -28,7 +28,7 @@ export function SearchPage() {
   const sort = params.get('sort') ?? 'relevance';
   const unanswered = params.get('unanswered') === 'true';
   const bounty = params.get('bounty') === 'true';
-  const page = Math.max(1, Number(params.get('page') ?? 1));
+  const page = safePage(params.get('page'));
 
   const [draft, setDraft] = useState(keyword);
   const [data, setData] = useState<Page<SearchResult> | null>(null);
@@ -37,6 +37,9 @@ export function SearchPage() {
   // 重试计数器：只改 URL 的 page 不会触发重新请求（FE-05）
   const [reloadKey, setReloadKey] = useState(0);
   const [tags, setTags] = useState<{ name: string; questionCount: number }[]>([]);
+  // 审计：热门标签请求失败原先被 .catch(() => undefined) 吞掉，侧栏空白与「没有标签」无法区分
+  const [tagsError, setTagsError] = useState(false);
+  const [tagsReloadKey, setTagsReloadKey] = useState(0);
 
   useEffect(() => {
     setDraft(keyword);
@@ -45,9 +48,12 @@ export function SearchPage() {
   useEffect(() => {
     api
       .popularTags()
-      .then(setTags)
-      .catch(() => undefined);
-  }, []);
+      .then((list) => {
+        setTags(list);
+        setTagsError(false);
+      })
+      .catch(() => setTagsError(true));
+  }, [tagsReloadKey]);
 
   /** 改筛选条件统一走这里：除 page 外的改动都回到第 1 页 */
   const update = useCallback(
@@ -87,6 +93,8 @@ export function SearchPage() {
   }, [keyword, tag, sort, unanswered, bounty, page, reloadKey]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  // 审计：数据变少后仍停在越界页会只看到空列表；收敛到最后一页
+  const boundedPage = data ? clampPage(page, data.total, data.size) : page;
 
   const activeFilters = useMemo(() => {
     const list: { key: string; label: string }[] = [];
@@ -204,47 +212,26 @@ export function SearchPage() {
             <ul className="qlist">
               {data.items.map((q) => (
                 <li key={q.id}>
-                  <div className="stats">
-                    <span>
-                      <b>{q.score}</b> 票
-                    </span>
-                    <span className={q.accepted ? 'accepted' : ''}>
-                      <b>{q.answerCount}</b> 回答
-                    </span>
-                    {typeof q.viewCount === 'number' && <span>{q.viewCount} 浏览</span>}
-                  </div>
-                  <div className="qmain">
-                    <Link className="qtitle" to={`/questions/${q.id}`}>
-                      {q.title}
-                    </Link>
-                    {q.bountyOpen && <span className="tag bounty-tag">💰 悬赏中</span>}
-                    <p className="excerpt">{q.excerpt}</p>
-                    <div className="tagrow">
-                      {q.tags.map((t) => (
-                        <button key={t} className="tag" onClick={() => update({ tag: t })}>
-                          {t}
-                        </button>
-                      ))}
-                      <span className="muted">
-                        {q.author.displayName} · {new Date(q.createdAt).toLocaleString('zh-CN')}
-                      </span>
-                    </div>
-                  </div>
+                  <QuestionRow question={q} />
+                  <QuestionMain question={q} onTagClick={(t) => update({ tag: t })} />
                 </li>
               ))}
             </ul>
 
             {data.total > data.size && (
               <div className="pager">
-                <button disabled={page <= 1} onClick={() => update({ page: String(page - 1) }, false)}>
+                <button
+                  disabled={boundedPage <= 1}
+                  onClick={() => update({ page: String(boundedPage - 1) }, false)}
+                >
                   上一页
                 </button>
                 <span className="muted">
                   第 {data.page} / {totalPages} 页
                 </span>
                 <button
-                  disabled={page >= totalPages}
-                  onClick={() => update({ page: String(page + 1) }, false)}
+                  disabled={boundedPage >= totalPages}
+                  onClick={() => update({ page: String(boundedPage + 1) }, false)}
                 >
                   下一页
                 </button>
@@ -288,10 +275,11 @@ export function SearchPage() {
           </>
         )}
 
-        {/* ---- 相关结果：取结果里回答最多的条目作为入口；详情页右侧才是 related API 的完整列表 ---- */}
+        {/* ---- 回答最多：原叫「相关问题」但实际只是把本页结果按回答数取前 5，语义不符，
+                 改为如实命名；真正的相关推荐在详情页侧栏（后端 /related 接口） ---- */}
         {data && data.items.length > 0 && (
           <>
-            <h3>相关结果（按回答数）</h3>
+            <h3>回答最多</h3>
             <ul className="plain">
               {[...data.items]
                 .sort((a, b) => b.answerCount - a.answerCount)
@@ -307,6 +295,15 @@ export function SearchPage() {
         )}
 
         {/* ---- 热门标签快捷入口 ---- */}
+        {tagsError && (
+          <p className="muted">
+            热门标签加载失败
+            <button className="link" onClick={() => setTagsReloadKey((k) => k + 1)}>
+              重试
+            </button>
+          </p>
+        )}
+
         {tags.length > 0 && (
           <>
             <h3>热门标签</h3>

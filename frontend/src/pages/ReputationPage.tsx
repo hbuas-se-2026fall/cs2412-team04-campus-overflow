@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
+import { errorMessage } from '../errors';
 import { useAuth } from '../auth';
 import type { LedgerEntry, ReputationProfile } from '../types';
 
@@ -14,7 +15,9 @@ import type { LedgerEntry, ReputationProfile } from '../types';
  */
 export function ReputationPage() {
   const { id } = useParams();
-  const userId = Number(id);
+  // 审计：非数字 id 会请求 /v1/users/NaN/reputation，统一在入口拦掉
+  const parsedId = Number(id);
+  const userId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : Number.NaN;
   const { me } = useAuth();
 
   const [profile, setProfile] = useState<ReputationProfile | null>(null);
@@ -22,12 +25,17 @@ export function ReputationPage() {
   const [loadingProfile, setLoadingProfile] = useState(true);
 
   const loadProfile = useCallback(() => {
+    if (!Number.isFinite(userId)) {
+      setProfileError('用户不存在');
+      setLoadingProfile(false);
+      return;
+    }
     setLoadingProfile(true);
     setProfileError('');
     api
       .reputation(userId)
       .then(setProfile)
-      .catch((e: Error) => setProfileError(e.message))
+      .catch((e: unknown) => setProfileError(errorMessage(e)))
       .finally(() => setLoadingProfile(false));
   }, [userId]);
 
@@ -177,7 +185,7 @@ function LedgerSection({ userId }: { userId: number }) {
       })
       .catch((e: Error) => {
         if (!cancelled) {
-          setError(e.message);
+          setError(errorMessage(e));
           setItems([]);
         }
       })

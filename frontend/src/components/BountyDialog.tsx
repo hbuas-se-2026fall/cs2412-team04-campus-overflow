@@ -45,7 +45,7 @@ export function BountyDialog({
       .then(setBounty)
       .catch((e: unknown) => {
         setBounty(null);
-        setLoadError(describe(e));
+        setLoadError(errorMessage(e));
       })
       .finally(() => setLoading(false));
   };
@@ -89,7 +89,7 @@ export function BountyDialog({
       load();
       onChanged?.();
     } catch (e) {
-      setError(describe(e));
+      setError(errorMessage(e));
       // 审计 2-7：409（REP-2001 已结束 / REP-2002 已有进行中的悬赏）说明本地状态已过期，
       // 只报错不刷新会让用户反复提交同一个必败请求，这里同步重拉一次悬赏状态。
       if (e instanceof ApiError && e.status === 409) {
@@ -213,38 +213,4 @@ function formatRemain(ms: number): string {
   if (h > 0) return `${h} 小时 ${m} 分`;
   if (m > 0) return `${m} 分 ${s} 秒`;
   return `${s} 秒`;
-}
-
-/** 悬赏业务码 → 中文提示（含 REP-2001/2002 冲突与 REP-3001 无权限，审计 2-7 补充） */
-function describe(e: unknown): string {
-  if (e instanceof ApiError) {
-    switch (e.code) {
-      case 'REP-1001':
-        return '问题已关闭或已采纳，不能发起悬赏';
-      case 'REP-1007':
-        return '公开问题不能发起悬赏，请选择所属课程的问题';
-      case 'REP-1002':
-        return '可用悬赏积分不足';
-      case 'REP-1003':
-        return '悬赏积分需在 10–500 之间';
-      case 'REP-1004':
-        return '悬赏期限需在 1–14 天之间';
-      case 'REP-2001':
-        return '该悬赏已结束，无需再操作';
-      case 'REP-2002':
-        return '该问题已有进行中的悬赏';
-      case 'REP-3001':
-        return '只有课程管理者（教师/助教/管理员）可以发起悬赏';
-      case 'QA-3001':
-      case 'QA-1020':
-        return errorMessage(e);
-      default:
-        if (e.status === 403) return '你没有权限发起悬赏';
-        if (e.status === 404) return '问题不存在或已被删除';
-        if (e.status === 409) return '悬赏状态已变化，已为你刷新';
-        if (e.status === 422) return '提交内容不符合规则，请检查积分与天数';
-        return e.message || '发起悬赏失败，请稍后重试';
-    }
-  }
-  return '网络异常，请稍后重试';
 }

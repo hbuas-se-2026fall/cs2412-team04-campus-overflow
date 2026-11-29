@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api';
+import { confirmDestructive } from '../lib/confirm';
 import { useAuth } from '../auth';
 import type { AdminUser, Page, Role } from '../types';
 
@@ -101,7 +102,7 @@ export function AdminUsersPage() {
 
   // 审计 P-56：后端 T4-02 有 disable 接口（禁用并撤销会话），管理页此前没有入口
   const disableUser = async (user: AdminUser) => {
-    if (!window.confirm(`确认禁用 ${user.displayName}？该账号现有会话会立即失效。`)) return;
+    if (!confirmDestructive(`确认禁用 ${user.displayName}？该账号现有会话会立即失效。`)) return;
     setNotice('');
     setError('');
     try {

@@ -63,6 +63,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
   }
   if (!res.ok) {
+    // 全局 401 广播：会话过期时由 AuthProvider 统一清登录态，避免各页面各写一套判断。
+    // 排除 /auth/ 自身（登录失败、/me 探测）以免互相触发。
+    if (res.status === 401 && !path.startsWith('/v1/auth/')) {
+      window.dispatchEvent(new Event('co:unauthorized'));
+    }
     const detail =
       typeof data === 'object' && data !== null && 'detail' in data
         ? String((data as { detail: unknown }).detail)

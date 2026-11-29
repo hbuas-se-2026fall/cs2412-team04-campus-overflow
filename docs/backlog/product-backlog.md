@@ -1,4 +1,6 @@
 # Product Backlog 产品待办列表
+
+> **W-117 注（2026-11-29）**：Lab1 初版 Backlog 为 51 条（含「选课审批 P0 / S1-03 个人资料 / 市场」等后未映射项）；重排收敛为 48 条（PB-01~PB-48），PB-48（选课审批）Won't、PB-41/43/45 Could 延后——初版条目去向以此为准，非「PO 未做」。
 项目：CampusOverflow 校园问答平台
 范围：V3 完整 Product Backlog（48 条，Sprint 0 ~ Sprint 4）
 

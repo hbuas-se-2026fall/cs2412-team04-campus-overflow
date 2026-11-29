@@ -1,6 +1,7 @@
 package com.campusoverflow.reputation.application;
 
 import com.campusoverflow.identity.api.event.UserRegisteredEvent;
+import com.campusoverflow.identity.api.event.UserRoleChangedEvent;
 import com.campusoverflow.qa.api.event.AnswerAcceptedEvent;
 import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
 import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
@@ -72,6 +73,31 @@ public class ReputationEventHandlers {
         if (initialPoints > 0) {
             account.grantAvailablePoints(initialPoints);
         }
+        accounts.save(account);
+    }
+
+    /**
+     * 晋升补发（审计 W-67/Q-67，PO 决策 2026-11-29：晋升补发一次/每用户每角色）。
+     * 管理员把用户改成 TEACHER/TA 时，注册事件只对初始角色发过开户积分——被晋升者悬赏积分为 0，
+     * 开悬赏即 REP-1002。本处理器按目标角色的 initialPoints 幂等补发一次：
+     * 持久化 marker {@code role-promotion-points:{userId}:{newRole}} 保证反复升降级无法刷分，
+     * 事件重投按 eventId 再拦一层；降级/平调（initialPoints==0）自然跳过，也不扣回已有积分。
+     */
+    @EventListener
+    @Transactional
+    public void on(UserRoleChangedEvent e) {
+        int grant = ReputationRulebook.initialPoints(e.newRole());
+        if (grant <= 0) {
+            return;
+        }
+        if (!processed.markProcessed(e.eventId(), "reputation-role-promotion")
+                || !processed.markProcessed("role-promotion-points:" + e.userId() + ":" + e.newRole(),
+                        "reputation-role-promotion")) {
+            return;
+        }
+        ReputationAccount account = accounts.findByUserId(e.userId())
+                .orElseGet(() -> ReputationAccount.open(e.userId(), 0));
+        account.grantAvailablePoints(grant);
         accounts.save(account);
     }
 
