@@ -110,7 +110,7 @@ mvn -B -f backend/pom.xml test
 mvn -B -f backend/pom.xml verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-> 2026-11-29 覆盖率复跑（`a823251` 基线）：全仓 27 个模块 `mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec` → **BUILD SUCCESS**，四个 domain 的 `report`/`check-domain-coverage` 均执行且通过；原始日志 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log)。含 Testcontainers 的测试日志仍为 [`mvn-verify-with-it-2026-11-27-v2.log`](../qa/logs/mvn-verify-with-it-2026-11-27-v2.log)（该日志为 281 单测 + 5 FlowIT；其 JaCoCo 部分曾被跳过，不能用作覆盖率证据）。完整 verify 日志：[`mvn-verify-7it-2026-11-29.log`](../qa/logs/mvn-verify-7it-2026-11-29.log)。
+> 2026-11-29 覆盖率复跑（`a823251` 基线）：全仓 27 个模块 `mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec` → **BUILD SUCCESS**，四个 domain 的 `report`/`check-domain-coverage` 均执行且通过；原始日志 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log)。含 Testcontainers 的当前完整 verify 日志：[`mvn-verify-7it-2026-11-29.log`](../qa/logs/mvn-verify-7it-2026-11-29.log)（282 单测 + 7 FlowIT = 289）。历史 [`mvn-verify-with-it-2026-11-27-v2.log`](../qa/logs/mvn-verify-with-it-2026-11-27-v2.log) 为 281 单测 + 5 FlowIT，且其 JaCoCo 部分曾被跳过，只能作历史对照，不能用作当前覆盖率证据。
 
 ## 3.7 已知风险
 

@@ -31,7 +31,7 @@
 - 发布记录：[`v1.0.1`](../release/v1.0.1.md)、[`v1.0.0`](../release/v1.0.0.md)、[`v0.3.0`](../release/v0.3.0.md)
 - v1.0.0 Release Notes：[`docs/release/v1.0.0.md`](../release/v1.0.0.md)（**已发布**：[Release v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)，tag → `10925c7`）
 - v1.0.0 发布验证：[`docs/reports/release-v1.0.0-verification.md`](../reports/release-v1.0.0-verification.md)
-- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（已发布 v1.0.0；未完成：T4-08 两次彩排、v1.0.1 发布，SM 陈明哲）
+- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（v1.0.0 已发布；v1.0.1 已发布 tag `08613ec`；未完成：T4-08 两次彩排、tag 与 main HEAD `93163a1` 的差异说明，SM 陈明哲）
 - 禁用账号验证：[`docs/reports/s4-disable-account.md`](../reports/s4-disable-account.md)（接口 + 测试 + 截图）
 
 ## 交付检查（对应指导书 9.4）
