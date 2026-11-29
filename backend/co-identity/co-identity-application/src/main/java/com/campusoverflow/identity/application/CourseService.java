@@ -84,6 +84,27 @@ public class CourseService {
         courses.saveMember(member);
     }
 
+    /** 退出课程（本人）或移除成员（课程教师/管理员，Q-73 课程成员生命周期闭环，2026-11-29）。
+     * 课程 TEACHER 行不可退出/被移除（ID-1015）：课程不能无主，先由管理员 assignRole 改派后
+     * 再移除；与 join/create 同口径，课程成员变更暂不写审计（v1.1 统一补）。 */
+    @Transactional
+    public void removeMember(Actor actor, long courseId, long userId) {
+        Course course = loadCourse(courseId);
+        CourseMember member = courses.findMember(courseId, userId)
+                .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
+        boolean self = actor.userId() == userId;
+        if (!self && !actor.isAdmin()
+                && !(actor.role() == Role.TEACHER && course.teacherId() == actor.userId())) {
+            throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以移除成员");
+        }
+        if (member.role() == CourseRole.TEACHER) {
+            throw new BusinessRuleException("ID-1015", self
+                    ? "课程教师不能退出自己创建的课程（先由管理员改派教师）"
+                    : "课程教师不能被移除（先由管理员改派教师）");
+        }
+        courses.deleteMember(courseId, userId);
+    }
+
     @Transactional(readOnly = true)
     public List<CourseView> listAll(Actor actorOrNull) {
         List<Course> all = courses.findAll();
