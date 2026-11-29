@@ -39,6 +39,17 @@ public class CourseMember {
         this.role = Objects.requireNonNull(newRole);
     }
 
+    /**
+     * 管理员通道的课程角色调整：允许降级/改派课程教师（Q-73）。
+     * ID-1013 只约束非管理员路径（防止课程内部私改教师角色）；调用方（应用层）必须先校验
+     * actor 为 ADMIN，本方法不做权限判断——与 {@code reconstitute} 不做业务校验同理。
+     * 全局角色与课程角色的联动口径：课程管理角色（TA/TEACHER）仅对全局 TA/TEACHER 生效，
+     * 目标全局角色校验在应用层（ID-1014）。
+     */
+    public void adminChangeRole(CourseRole newRole) {
+        this.role = Objects.requireNonNull(newRole);
+    }
+
     public long courseId() { return courseId; }
     public long userId() { return userId; }
     public CourseRole role() { return role; }

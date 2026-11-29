@@ -28,7 +28,7 @@
 
 ## 二、当前基础（S2 期间已提前完成）
 
-> 测试数为 S3 当时快照（2026-11-16/17）；最终测试数见 [`final-test-report.md`](../qa/final-test-report.md)（当前 281 单测 + 5 IT）。
+> 测试数为 S3 当时快照（2026-11-16/17）；当前口径见 [`final-test-report.md`](../qa/final-test-report.md)（`a823251` + 审计修复：282 单测 + 7 IT = 289，前端 21）。
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
@@ -37,7 +37,7 @@
 | 搜索边界证据（单字 422 / 空词处理） | ✅ 截图 | [`sprint-3-search-422.png`](sprint-3-search-422.png)、[`sprint-3-search-empty.png`](sprint-3-search-empty.png) |
 | 搜索冒烟记录 | ✅ | [`sprint-3-search.md`](sprint-3-search.md) |
 | 搜索投影 `SearchIndexProjector`（T3-04，B 代 A 实现） | ✅ PR #120 已合并（2026-11-16 20:18，W-90 时间更正） | 10 个 TODO 实现 + `SearchIndexProjectorTest` 3 条幂等用例 |
-| 通知侧测试 | ✅ 本次补充 | `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条 |
+| 通知侧测试 | ✅ 本次补充 | S3 收口时 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条；当前 a823251 + 审计修复为 9 + 3 条 |
 | CI 纳入 discovery | ✅ 本次补充 | `SPRINT_MODULES` 增加 `co-discovery-domain/application` |
 
 ## 三、任务分解（S3 收口后的实际归属）
@@ -77,7 +77,7 @@
 - [x] `domain.coverage.minimum=0.70` 通过；ADR-009 状态改“已完成”
 - [x] 中文搜索命中（ADR-005 ngram 口径）：`q=红黑树` → `total=2`，命中 id=7/id=8，见 [`sprint-3-search.md`](sprint-3-search.md) §3 与 [`sprint-3-search-hit.png`](sprint-3-search-hit.png)
 - [x] 相关问题返回有序列表：`Related count: 1`，排序口径见 `RelatedQuestionPolicy`（同文件 §3、[`sprint-3-search-related.png`](sprint-3-search-related.png)）
-- [x] 通知：同一事件不重复发 / 只能标记自己的 / 未读数正确 —— `NotificationProjectorTest` 7 条（原 5 条 + 2 条课程成员可见性）（回答只通知提问者一次、自答不通知、采纳与认证跳过自身动作、@提及每人一次、悬赏与徽章幂等）+ `NotificationServiceTest` 3 条（未读数按当前 actor、标记他人通知被拒、全部已读幂等）
+- [x] 通知：同一事件不重复发 / 只能标记自己的 / 未读数正确 —— S3 收口时 `NotificationProjectorTest` 7 条（原 5 条 + 2 条课程成员可见性），当前 a823251 为 9 条（回答只通知提问者一次、自答不通知、采纳与认证跳过自身动作、@提及每人一次、悬赏与徽章幂等）+ `NotificationServiceTest` 3 条（未读数按当前 actor、标记他人通知被拒、全部已读幂等）
 - [x] 前端三处可用（2026-11-18 补逐条截图，此前只有 S4 视频覆盖）：`QuestionListPage`（关键词 + 标签 + 未回答 + 四排序）、`QuestionDetailPage` 相关问题侧栏与 `@昵称` 高亮、`NotificationsPage`（单条已读/全部已读/未读数）；演示见 `docs/final/demo-v1.0.0.webm`（55 秒）
   - 逐条截图（2026-11-18 复采，本机 `demo` profile + 浏览器实拍）：
     - 搜索页两栏布局（左结果 / 右相关标签 + 相关问题 + 热门标签）：[`s3-front-search.png`](s3-front-search.png)
@@ -120,8 +120,8 @@
 | 全仓 `mvn verify`（27 模块） | **BUILD SUCCESS** | 2026-11-16 本地 JDK 21 实跑；含 ArchitectureTest |
 | CI 阶段 | 编译 / 单元测试 / ArchUnit / 覆盖率门禁 / 集成测试（容错）+ 前端 typecheck & build | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | SPRINT_MODULES 扩容 | 加入 `co-discovery-domain` / `co-discovery-application` | 同上 |
-| co-discovery 测试 | domain 6 条 + application 6 条，全绿 | `DiscoveryDomainTest`、`DiscoveryQueryServiceTest`、`SearchIndexProjectorTest` |
-| co-discovery 覆盖率 | 行覆盖 **78.26%**（72/92）≥ 0.70 | JaCoCo `jacoco.csv`；`check-domain-coverage` 通过 |
+| co-discovery 测试 | S3 当时快照：domain 6 条 + application 6 条，全绿；当前 a823251 为 domain 6 + application 29 条 | `DiscoveryDomainTest`、`DiscoveryQueryServiceTest`、`SearchIndexProjectorTest` |
+| co-discovery 覆盖率 | S3 当时快照：行覆盖 **78.26%**（72/92）≥ 0.70；当前 78.49%（73/93） | JaCoCo `jacoco.csv`；`check-domain-coverage` 通过 |
 | ADR-009 | 状态改为“已完成” | [`docs/adr/009-渐进式质量门禁.md`](../adr/009-渐进式质量门禁.md) |
 
 > 复核人：陈明哲（E）　日期：2026-11-16。S3 的搜索/通知/前端验收项仍以 C、D 的实测记录为准。

@@ -1,6 +1,6 @@
 # 策略（Policy）
 
-> 负责人：青岑（Dev-1）
+> 负责人：青岑（Developer C / QA）
 > 格式：当 X 事件发生，则 Y；只列当前代码实际消费的事件。
 
 1. 当 `UserRegisteredEvent` 发生，则 Reputation 开立声誉账户，并按角色发放初始积分。

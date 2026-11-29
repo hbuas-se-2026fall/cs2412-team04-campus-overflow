@@ -16,7 +16,7 @@
 
 ## 二、验证
 
-- `co-discovery-application` 全模块 **14/14** 通过（含 `DiscoveryQueryServiceTest` 3、`SearchIndexProjectorTest` 3、`NotificationProjectorTest` 5、`NotificationServiceTest` 3）
+- `co-discovery-application` 全模块 **14/14** 通过（RC 快照；含 `DiscoveryQueryServiceTest` 3、`SearchIndexProjectorTest` 3、`NotificationProjectorTest` 5、`NotificationServiceTest` 3；当前 a823251 为 29 条）
 - `co-discovery-domain` **6/6** 通过
 - 搜索冒烟证据：`docs/scrum/sprint-3-search.md` 与 `sprint-3-search-*.png`
 - CI discovery 覆盖率门禁（`domain.coverage.minimum=0.70`）由 PR #126 的 Actions 结果确认

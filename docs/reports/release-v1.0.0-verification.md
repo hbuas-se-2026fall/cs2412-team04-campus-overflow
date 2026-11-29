@@ -14,7 +14,7 @@
 | 4 | T1-15 主链路冒烟 | `SMOKE PASS` | `scripts/smoke/README.md`，2026-11-15 demo 环境 |
 | 5 | demo profile 启动 + 演示数据 | 启动成功；6 账号 / 1 课程 / 3 问题，重启幂等 | [`t2-14-demo-profile.md`](t2-14-demo-profile.md) |
 | 6 | 可观测性四指标 | 三项自定义指标 + HTTP P95 直方图；对账 1→0 演练通过 | [`t4-04-observability.md`](t4-04-observability.md) |
-| 7 | 禁用账号（T4-02） | 接口 + 3 条测试 + 真实 Redis 会话验证（旧 Cookie 401、重登失败、管理员未被误踢） | [`s4-disable-account.md`](s4-disable-account.md) |
+| 7 | 禁用账号（T4-02） | 接口 + **发布时 3 条测试** + 真实 Redis 会话验证（旧 Cookie 401、重登失败、管理员未被误踢）；当前 `AdminUserServiceTest` 已扩至 8 条（2026-11-29） | [`s4-disable-account.md`](s4-disable-account.md) |
 | 8 | Release Notes | [`docs/release/v1.0.0.md`](../release/v1.0.0.md)（新功能/已知问题/部署步骤） | 本仓库 |
 
 ## 二、发布步骤与结果

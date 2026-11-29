@@ -31,12 +31,12 @@
 - 发布记录：[`v1.0.1`](../release/v1.0.1.md)、[`v1.0.0`](../release/v1.0.0.md)、[`v0.3.0`](../release/v0.3.0.md)
 - v1.0.0 Release Notes：[`docs/release/v1.0.0.md`](../release/v1.0.0.md)（**已发布**：[Release v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)，tag → `10925c7`）
 - v1.0.0 发布验证：[`docs/reports/release-v1.0.0-verification.md`](../reports/release-v1.0.0-verification.md)
-- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（已发布 v1.0.0；未完成：T4-08 两次彩排、v1.0.1 发布，SM 陈明哲）
+- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（v1.0.0 已发布；v1.0.1 已发布 tag `08613ec`；未完成：T4-08 两次彩排、tag 与 main HEAD `93163a1` 的差异说明，SM 陈明哲）
 - 禁用账号验证：[`docs/reports/s4-disable-account.md`](../reports/s4-disable-account.md)（接口 + 测试 + 截图）
 
 ## 交付检查（对应指导书 9.4）
 
-> 口径说明：`v1.0.0` tag 内的 `docs/final` 是发布时快照（当时只有 2 份个人总结、没有 5 分钟视频/四域覆盖率证据）；最终交付基线 = **main 标签 `v1.0.1`（提交 `08613ec`，2026-11-28 发布）**；`develop` 为日常集成分支，发布内容一律以 main 的 tag 为准（2026-11-29 审计 W-88 改为锚定表述，不再引用会漂移的 develop HEAD）。
+> 口径说明：`v1.0.0` tag 内的 `docs/final` 是发布时快照（当时只有 2 份个人总结、没有 5 分钟视频/四域覆盖率证据）；最终交付基线 = **main 的 `v1.0.1` 发布线（tag `08613ec`，2026-11-28 发布）**。注意 `main` 已推进到 `93163a1`（PR #259 合并提交），tag 早于 #259，**不含 #256/#257**；引用时需注明“tag 快照”还是“main HEAD/本地审计树”，不能把两者混成一个最终快照（2026-11-29 W-88/W-105 合并口径）。
 
 
 - [x] main 上的 `v1.0.0` 与完整提交历史（tag `v1.0.0` → `10925c7`）

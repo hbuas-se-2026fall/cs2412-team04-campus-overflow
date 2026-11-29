@@ -13,6 +13,8 @@
 | Redis | 5.0（6379，会话/限流） |
 | 冒烟脚本 | `scripts/smoke/smoke.ps1`（T1-15） |
 
+> **边界说明（审计 H-101）**：本记录使用 MySQL 8.4 临时实例 + Redis 5，不是 compose 钉住的 MySQL 8.0.39 / Redis 7；它证明“全新库 + jar”主链路，不可写成“干净 compose 全流程”。compose 版本见 [`s4-clean-env-deploy-verify.md`](s4-clean-env-deploy-verify.md) 与 [`s4-compose-fullstack-verify.md`](s4-compose-fullstack-verify.md)。
+
 ## 二、步骤与结果
 
 ```powershell
@@ -58,3 +60,5 @@ SMOKE PASS
 - [x] 干净库启动（Flyway 迁移成功）
 - [x] 注册 / 登录 / 发问 / 回答 / 投票 / 采纳全链路 `SMOKE PASS`
 - [x] 数据落库（问题/回答 id=1，acceptedAnswerId 生效）
+
+> **W-112 注（2026-11-29）**：本报告验证的是 **v1.0.0 jar**（2026-11-18 时点）；11-24/25 的安全修复与 #253~#257 未在本干净环境复跑——对最终快照（v1.0.1，`93163a1`）的干净环境验证以 CI run [`46213510675`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/46213510675) 与合并后 develop 最新 run 为准。

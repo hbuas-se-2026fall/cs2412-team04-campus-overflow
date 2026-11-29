@@ -78,3 +78,6 @@
 | 「计划会、站会、回顾与行动项」「两次发布彩排」 | `sprint-3.md` 只记录了 2 次同步；`rehearsal-log.md` 两次彩排均为「待执行」 | 改为「压缩执行：2 次同步」，彩排状态改为待执行 |
 
 > 与本文同时更正的关联文档：`docs/scrum/sprint-3.md` §五（CI 门禁收紧时间与 BUG-004 状态）、`docs/reports/s4-compose-fullstack-verify.md`（compose 命令与端口口径）。
+
+
+> **【2026-11-29 审计 W-143 注】** 本文§环境证据的「5/5 人采集齐全、165 用例全绿」为 Lab1 时点口径：Docker 列两人例外（陈明哲未装、由 compose 全栈验证替代），测试数最终口径 **286**（281 单测 + 5 FlowIT，见 `final/03-quality.md`）。

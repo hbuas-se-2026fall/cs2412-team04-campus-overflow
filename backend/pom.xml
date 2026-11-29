@@ -53,6 +53,9 @@
         <testcontainers.version>1.21.3</testcontainers.version>
         <!-- 领域层行覆盖率门禁（适应度函数 FF-4）。Sprint 1 起 0.70（T1-14）；Sprint 4 挑战 0.80 -->
         <domain.coverage.minimum>0.70</domain.coverage.minimum>
+        <!-- 默认按模块落 target/jacoco.exec；Windows 中文路径可用 -Djacoco.dataFile=E:/tmp/... 覆盖，
+             agent/report/check 共用同一路径，避免 report 仍读 target 而被跳过（审计 H-02/H-03）。 -->
+        <jacoco.dataFile>${project.build.directory}/jacoco.exec</jacoco.dataFile>
     </properties>
 
     <dependencyManagement>
@@ -214,10 +217,16 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
+                <configuration>
+                    <dataFile>${jacoco.dataFile}</dataFile>
+                </configuration>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>
                         <goals><goal>prepare-agent</goal></goals>
+                        <configuration>
+                            <destFile>${jacoco.dataFile}</destFile>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>report</id>

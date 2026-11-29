@@ -8,6 +8,9 @@ describe('errorMessage 业务码映射', () => {
     expect(errorMessage(new ApiError(422, 'QA-1001', 'Title too short'))).toContain('标题长度不合法');
     expect(errorMessage(new ApiError(409, 'REP-2002', 'conflict'))).toContain('已有进行中的悬赏');
     expect(errorMessage(new ApiError(403, 'REP-3001', 'forbidden'))).toContain('课程管理者');
+    // BountyDialog 不再维护 QA-3001/QA-1020 的私有文案，统一走这里。
+    expect(errorMessage(new ApiError(403, 'QA-3001', 'forbidden'))).toContain('采纳回答');
+    expect(errorMessage(new ApiError(422, 'QA-1020', 'gone'))).toContain('已删除');
   });
 
   it('未知码按 HTTP 状态兜底', () => {

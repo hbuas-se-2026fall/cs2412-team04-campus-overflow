@@ -3,6 +3,7 @@ package com.campusoverflow.identity.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.campusoverflow.identity.api.event.UserRoleChangedEvent;
 import com.campusoverflow.identity.domain.PasswordHasher;
 import com.campusoverflow.identity.domain.User;
 import com.campusoverflow.identity.domain.UserRepository;
@@ -10,6 +11,7 @@ import com.campusoverflow.identity.domain.UserStatus;
 import com.campusoverflow.shared.audit.AuditTrail;
 import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ForbiddenException;
+import com.campusoverflow.shared.event.IntegrationEvent;
 import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
@@ -167,5 +169,25 @@ class AdminUserServiceTest {
     private static final class RecordingSessions implements UserSessionRevoker {
         final List<String> revoked = new ArrayList<>();
         @Override public void revokeAll(String username) { revoked.add(username); }
+    }
+
+    @Test
+    void changeRolePublishesUserRoleChangedEventForPromotionGrant() {
+        // 审计 W-67/Q-67（PO 决策 2026-11-29）：改角色发布集成事件，Reputation 据此幂等补发晋升积分
+        List<IntegrationEvent> published = new ArrayList<>();
+        AdminUserService withEvents = new AdminUserService(users, new StubHasher(), published::add, audit,
+                sessions, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        withEvents.changeRole(admin, 1L, Role.STUDENT);
+
+        assertThat(published).hasSize(1);
+        assertThat(published.get(0)).isInstanceOf(UserRoleChangedEvent.class);
+        UserRoleChangedEvent event = (UserRoleChangedEvent) published.get(0);
+        assertThat(event.userId()).isEqualTo(1L);
+        assertThat(event.username()).isEqualTo("T2001");
+        assertThat(event.oldRole()).isEqualTo(Role.TEACHER);
+        assertThat(event.newRole()).isEqualTo(Role.STUDENT);
+        assertThat(sessions.revoked).contains("T2001");
+        assertThat(audit.actions).contains("ROLE_CHANGED");
     }
 }
