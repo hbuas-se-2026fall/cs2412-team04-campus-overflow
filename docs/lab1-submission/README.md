@@ -111,15 +111,25 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - 汇总表：[`env-matrix.md`](env-matrix.md)（五人 JDK/Maven/Node/Docker 版本 + `mvn clean test` 结果登记）
 - 原始证据目录：[`env/`](env/)（目录说明见 [`env/README.md`](env/README.md)）
   - 已归档（5/5 齐）：`env/env-fangguodong`、`env/env-qingcen`、`env/env-chenmingzhe`、`env/env-weizhiguo`、`env/env-liujunfeng`，每人 `.png` + `.txt` 成对
+<<<<<<< HEAD
+  - **5/5 有截图（2026-11-18 复核）**：每人 `screenshots/mvn-test-<拼音>.png` 齐备。**注意「有截图」≠「证据充分」**——魏志国 121 条、陈明哲为 CI 全量截图、青岑仅 QA 两模块，差异见 `env-matrix.md` §6（审计：原先这里的「5/5 齐」口径过宽）
+  - 房国栋最新一次（2026-11-29）：`cd backend && mvn -B clean test -Djacoco.skip=true` → **277 单测 / 0 失败 / BUILD SUCCESS**，日志 [`logs/mvn-test-fangguodong-20261127.log`](logs/mvn-test-fangguodong-20261127.log)、截图 [`screenshots/mvn-test-fangguodong-20261127.png`](screenshots/mvn-test-fangguodong-20261127.png)（**原写「27 模块 165 用例」是 11-18 的历史批次，已作废**）
+=======
   - **5/5 齐（2026-11-18 复核）**：房国栋 `screenshots/mvn-test-fangguodong.png`（27 模块 165 用例全绿，日志 `logs/mvn-test-fangguodong-20261118.log`）；其余 4 人 `screenshots/mvn-test-<拼音>.png` 亦齐
 - 用例数口径（审计 W-66）：**165 是 Lab 1 阶段（2026-11-18）的历史值**，不是最终值；随 S2～S4 用例增加，
   全量口径已演进到 268 → 277 单测（+4/5 集成 = 281/286），最终以 [`../final/03-quality.md`](../final/03-quality.md)
   与 CI 全量报告为准。本节保留 165 仅说明 Lab 1 当时的取证快照，勿当交付最终数字。
+>>>>>>> team/develop
 - 采集脚本：[`scripts/dev-env/collect-env.ps1`](../../scripts/dev-env/collect-env.ps1) / [`collect-env.sh`](../../scripts/dev-env/collect-env.sh)
 - 达标线：Git 2.40+、JDK 21、Node.js 20+、Docker 可运行
 - 已知情况：Lab 1 时期 `backend` 整体 `mvn clean test` 为红（`co-qa-domain` 的 `TODO(S2)` 桩未实现），
   当时按「整体红 + 附原因」与「已实现模块绿」两段取证，避免被误判为环境问题；当时日志见 [`logs/mvn-test-fangguodong.log`](logs/mvn-test-fangguodong.log)。
+<<<<<<< HEAD
+  **2026-11-29 复跑已全绿**：`cd backend && mvn -B clean test -Djacoco.skip=true` → **277 单测 / 0 失败 / BUILD SUCCESS**，见 [`logs/mvn-test-fangguodong-20261127.log`](logs/mvn-test-fangguodong-20261127.log)。（11-18 那批是 165 用例，已过期，仅留档）
+  **2026-11-17（历史）**：S4 收口后桩已全部落地，当时本机全量复跑为 `BUILD SUCCESS`（27 模块 / 165 用例 / 0 失败，已过期），
+=======
   **2026-11-17 更新**：S4 收口后桩已全部落地，本机全量复跑为 `BUILD SUCCESS`（27 模块 / 165 用例 / 0 失败），
+>>>>>>> team/develop
   见 [`env/env-liujunfeng.txt`](env/env-liujunfeng.txt) §3 与 [`screenshots/mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png)。
   **2026-11-18 复跑已全绿**：`cd backend && mvn -B clean test` → 27 模块 / 165 用例 / `BUILD SUCCESS`，见 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log)。
 

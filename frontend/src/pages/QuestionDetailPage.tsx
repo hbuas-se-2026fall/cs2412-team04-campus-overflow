@@ -4,13 +4,17 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { BountyDialog } from '../components/BountyDialog';
 import { errorKind, errorMessage } from '../errors';
+import { confirmDestructive } from '../lib/confirm';
 import type { Answer, Comment, QuestionDetail } from '../types';
 
 type PageState = 'loading' | 'ok' | 'notfound' | 'forbidden' | 'error';
 
 export function QuestionDetailPage() {
   const { id } = useParams();
-  const questionId = Number(id);
+  // 审计：/questions/abc 会让 Number(id) 变 NaN，请求打成 /v1/questions/NaN，
+  // 用户看到的是「加载失败」而不是「问题不存在」。非正整数一律当 404 处理。
+  const parsedId = Number(id);
+  const questionId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : Number.NaN;
   const navigate = useNavigate();
   const { me } = useAuth();
 
@@ -28,6 +32,10 @@ export function QuestionDetailPage() {
 
   const load = useCallback(
     (countView = true) => {
+      if (!Number.isFinite(questionId)) {
+        setState('notfound');
+        return;
+      }
       setState('loading');
       api
         .question(questionId, countView)
@@ -183,7 +191,7 @@ export function QuestionDetailPage() {
                   <button
                     className="danger"
                     onClick={() => {
-                      if (!confirm('删除后不可恢复，确定删除这个问题吗？')) return;
+                      if (!confirmDestructive('删除后不可恢复，确定删除这个问题吗？')) return;
                       void act(async () => {
                         await api.deleteQuestion(q.id);
                         navigate('/');
@@ -448,7 +456,7 @@ function AnswerBlock({
             <button
               className="danger"
               onClick={() => {
-                if (!confirm('确定删除这条回答吗？')) return;
+                if (!confirmDestructive('确定删除这条回答吗？')) return;
                 void onAct(() => api.deleteAnswer(answer.id));
               }}
             >

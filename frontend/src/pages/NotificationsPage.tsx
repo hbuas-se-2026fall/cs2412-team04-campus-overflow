@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { errorMessage } from '../errors';
 import type { Notification } from '../types';
 
 export function NotificationsPage() {
@@ -21,36 +22,38 @@ export function NotificationsPage() {
       .then((r) => setUnreadTotal(r.count))
       .catch(() => setUnreadTotal(null));
 
-  const load = (pageNum = 1, append = false) => {
-    if (append) setLoadingMore(true);
-    return api
-      .notifications(pageNum, size)
-      .then((p) => {
-        // offset 分页在新通知插入时会整体下移，翻页可能与上一页重叠；这里按 id 去重。
-        setItems((prev) => {
-          if (!append || !prev) return p.items;
-          const seen = new Set(prev.map((n) => n.id));
-          return [...prev, ...p.items.filter((n) => !seen.has(n.id))];
+  const load = useCallback(
+    (pageNum = 1, append = false) => {
+      if (append) setLoadingMore(true);
+      return api
+        .notifications(pageNum, size)
+        .then((p) => {
+          // offset 分页在新通知插入时会整体下移，翻页可能与上一页重叠；这里按 id 去重。
+          setItems((prev) => {
+            if (!append || !prev) return p.items;
+            const seen = new Set(prev.map((n) => n.id));
+            return [...prev, ...p.items.filter((n) => !seen.has(n.id))];
+          });
+          setTotal(p.total);
+          setSize(p.size);
+          setPage(pageNum);
+          setError('');
+        })
+        .catch((e: unknown) => {
+          if (!append) setItems([]);
+          setError(errorMessage(e));
+        })
+        .finally(() => {
+          if (append) setLoadingMore(false);
         });
-        setTotal(p.total);
-        setSize(p.size);
-        setPage(pageNum);
-        setError('');
-      })
-      .catch((e: Error) => {
-        if (!append) setItems([]);
-        setError(e.message);
-      })
-      .finally(() => {
-        if (append) setLoadingMore(false);
-      });
-  };
+    },
+    [size],
+  );
 
   useEffect(() => {
-    load();
-    refreshUnread();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void load();
+    void refreshUnread();
+  }, [load]);
 
   /** 通知已读状态变化后：同时刷新本页与顶栏角标（审计 2-6：角标不再等 30 秒轮询）。 */
   const afterReadChange = () => {

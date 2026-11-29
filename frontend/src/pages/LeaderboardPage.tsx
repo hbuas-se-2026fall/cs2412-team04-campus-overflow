@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { errorMessage } from '../errors';
 import { useAuth } from '../auth';
 import type { LeaderboardEntry } from '../types';
 
@@ -24,8 +25,8 @@ export function LeaderboardPage() {
     api
       .leaderboard(p)
       .then(setRows)
-      .catch((e: Error) => {
-        setError(e.message);
+      .catch((e: unknown) => {
+        setError(errorMessage(e));
         setRows([]);
       });
   };

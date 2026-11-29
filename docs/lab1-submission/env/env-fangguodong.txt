@@ -91,3 +91,15 @@ B) 明确把 JAVA_HOME 指向 IntelliJ 自带 JBR 21（本项目构建与测试�
       surefire 汇总：Tests run: 252, Failures: 0, Errors: 0, Skipped: 0
       （含新增 EnvironmentGuardTest 7 条；不含 CampusOverflowFlowIT 4 条，那 4 条需 Testcontainers）
 
+四采（2026-11-29，审计 P-01/P-08 收口）
+=====================================
+把上面 A/B 两段重新跑了一遍并**出图**（不再只靠文字）：
+  env/env-fangguodong-jdk-dual-20261129.png
+图中左侧 A 段：`JDK : java 1.8.0_481 / javac not installed`、`[FAIL] JDK 21`；
+右侧 B 段（同一窗口设 JAVA_HOME）：`JDK : java 21.0.10 / javac 21.0.10`、`[PASS] JDK 21`。
+图中已把本机绝对路径脱敏为 `%JAVA_HOME%` / `%USERPROFILE%`（审计 P-08）。
+
+同日 mvn 证据（277 单测）：
+  logs/mvn-test-fangguodong-20261127.log（完整 UTF-8 日志）
+  screenshots/mvn-test-fangguodong-20261127.png（测试类 → 模块汇总 → BUILD SUCCESS）
+说明：文件名日期沿用首次落盘批次；内容为 2026-11-29 15:0x 实跑。
