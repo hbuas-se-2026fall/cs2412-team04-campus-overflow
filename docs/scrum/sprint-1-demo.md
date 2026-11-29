@@ -1,7 +1,7 @@
 # Sprint 1 评审演示脚本
 
 > 项目：CampusOverflow 校园问答平台　团队：TeamX
-> 用途：Sprint 1 Review 现场演示，**照着念就能演完 8 条验收场景**，不靠 Postman 救场
+> 用途：Sprint 1 Review 现场演示，**照着念就能演完验收场景**（US-06「收藏问题」为 Won't 未实现，实际可演 7 条；W-97 更正原「8 条」表述），不靠 Postman 救场
 > 编写：房国栋（D 组 · 前端对接与演示）　版本：v1.0
 > 对应验收标准：`docs/backlog/stories/US-01 ~ US08`
 
@@ -220,7 +220,7 @@
 
 | 日期 | 参与人 | 通过场景 | 暴露的问题 | 处置 |
 | --- | --- | --- | --- | --- |
-| 待定（S1 评审前） | 待填 | 待填 | 待填 | 待填 |
+| （2026-11-28 勘误）本行为 S1 评审前排期占位，S1 评审已结束、该彩排未单独执行，正式彩排记录见 `docs/final/rehearsal-log.md`（S4 阶段） | — | — | — | — |
 
 ---
 
@@ -229,7 +229,7 @@
 | 风险 | 影响 | 兜底方案 |
 | --- | --- | --- |
 | **收藏接口未实现（US-06，历史缺口）** | 现场点收藏会 404/500 | 按 §「US-06 当前状态」处理：**不参与现场演示**，只口头说明「未纳入 v1.0.0 范围」。<br>~~改用展示接口契约~~ 已过时——前端无入口，无可展示的契约页面 |
-| ~~后端 `TODO(S2)` 桩未补齐~~ **已清零（2026-11-18 复核）** | ~~部分写操作报 500~~ 无影响 | 全仓 `TODO(Sx)` **0 处**；`mvn -B clean test` = **27 模块 / 165 用例 / BUILD SUCCESS**（见 `docs/lab1-submission/logs/mvn-test-fangguodong-20261118.log`）。无需再跑只读降级方案 |
+| ~~后端 `TODO(S2)` 桩未补齐~~ **已清零（2026-11-18 复核）** | ~~部分写操作报 500~~ 无影响 | 全仓 `TODO(Sx)` **0 处**；`mvn -B clean test` = **27 模块 / 165 用例 / BUILD SUCCESS**（见 `docs/lab1-submission/logs/mvn-test-fangguodong-20261118.log`。**2026-11-29 W-66 注**：165 为 S1 末历史快照，最终口径 286，见 `final/03-quality.md`）。无需再跑只读降级方案 |
 | 中文搜索搜不到 | US-07 标签筛选正常但关键词搜不到 | 检查 `QuestionPostedEvent.plainText` 与 ngram 参数 |
 | 前端 `typecheck` 红 | CI 前端阶段失败 | 提交前必须跑 `npm run typecheck && npm run build` |
 | 演示机网络慢 | 页面转圈 | 提前把数据 seed 好，避免现场发数据 |

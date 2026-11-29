@@ -2,7 +2,7 @@
 
 > 状态：**RC（Release Candidate）**　日期：2026-11-16
 > 目标分支：`develop`（PR #126）；正式发布仍按「develop → main 发布 PR → 打 tag」流程复核
-> 范围：PB-31～PB-40（搜索 / 相关推荐 / 通知中心）
+> 范围：PB-31～PB-39（搜索 / 相关推荐 / 通知中心，31 SP）；PB-40（禁用违规账号，5 SP）属 S4（T4-02），不计入本版本——与 `docs/scrum/sprint-3.md` 及 `product-backlog.md` 的迭代归属一致（审计 W-31 更正）
 
 ## 一、本版本包含
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | 搜索投影 | `SearchIndexProjector` 10 个方法：QuestionPosted/Edited、AnswerSubmitted、ContentDeleted、AnswerAccepted、VoteCast(QUESTION)、BountyOpened/Awarded/Closed；`ProcessedEventStore` 幂等（PR #120） |
 | 搜索/推荐 | `SearchQuery.terms`、`RelatedQuestionPolicy`、`DiscoveryQueryService.search/related`（PR #117） |
-| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；通知测试 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126） |
+| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；通知测试 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126；S3 当时快照，现口径 ProjectorTest 9 条，2026-11-29 W-91 注） |
 | CI | `SPRINT_MODULES` 纳入 `co-discovery-domain` / `co-discovery-application`（PR #126） |
 | HTTP 冒烟 | `http/discovery.http`：中文搜索、筛选、相关问题、通知列表/未读/已读 |
 
