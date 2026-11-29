@@ -74,4 +74,26 @@ class IdentityApiImplPermissionTest {
     void nonMemberCannotManageCourseQuestion() {
         assertThat(api.canManageCourse(STUDENT_ID, 999L)).isFalse();
     }
+
+    @Test
+    @DisplayName("降级教师（全局 STUDENT + 课程内残留 TEACHER 行）：不再可管理（越权修复 2026-11-29）")
+    void demotedTeacherCannotManageViaStaleCourseMembership() {
+        final long demotedId = 9L;
+        when(users.findById(demotedId)).thenReturn(Optional.of(user(demotedId, Role.STUDENT)));
+        when(courses.findMember(COURSE_ID, demotedId))
+                .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, demotedId, NOW)));
+
+        assertThat(api.canManageCourse(demotedId, COURSE_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("全局 TA 的课程 TA/TEACHER 成员行仍可管理（正常任命路径不受影响）")
+    void globalTaWithCourseManagerRowCanStillManage() {
+        final long taId = 10L;
+        when(users.findById(taId)).thenReturn(Optional.of(user(taId, Role.TA)));
+        when(courses.findMember(COURSE_ID, taId))
+                .thenReturn(Optional.of(CourseMember.reconstitute(COURSE_ID, taId, CourseRole.TA, NOW)));
+
+        assertThat(api.canManageCourse(taId, COURSE_ID)).isTrue();
+    }
 }
