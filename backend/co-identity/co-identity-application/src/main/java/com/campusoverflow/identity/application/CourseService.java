@@ -6,6 +6,7 @@ import com.campusoverflow.identity.domain.CourseRepository;
 import com.campusoverflow.identity.domain.CourseRole;
 import com.campusoverflow.identity.domain.User;
 import com.campusoverflow.identity.domain.UserRepository;
+import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.NotFoundException;
@@ -54,7 +55,10 @@ public class CourseService {
     }
 
     /** 课程教师或管理员调整成员角色（例如任命助教）。创建人还须当前仍是全局 TEACHER——
-     * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。 */
+     * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。
+     * 课程角色语义（审计第 2 条闭环，2026-11-29）：课程管理角色（TA/TEACHER）仅对全局
+     * TA/TEACHER 生效——给全局 STUDENT 授予管理角色直接拒绝（ID-1014）；ADMIN 可降级/
+     * 改派课程教师（adminChangeRole 通道），使「撤销旧教师 + 任命新教师」成为完整闭环。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
         Course course = loadCourse(courseId);
@@ -64,7 +68,19 @@ public class CourseService {
         }
         CourseMember member = courses.findMember(courseId, userId)
                 .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
-        member.changeRole(role);
+        if (role.canManage()) {
+            User target = users.findById(userId)
+                    .orElseThrow(() -> new NotFoundException("ID-4001", "用户不存在"));
+            if (target.role() == Role.STUDENT) {
+                throw new BusinessRuleException("ID-1014",
+                        "目标用户全局角色为 STUDENT，不能授予课程管理角色（先提升其全局角色）");
+            }
+        }
+        if (actor.isAdmin() && member.role() == CourseRole.TEACHER) {
+            member.adminChangeRole(role);
+        } else {
+            member.changeRole(role);
+        }
         courses.saveMember(member);
     }
 
