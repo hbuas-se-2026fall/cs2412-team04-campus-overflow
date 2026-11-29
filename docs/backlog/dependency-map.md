@@ -67,6 +67,10 @@ graph TD
     PB44[PB-44 Grafana 指标]
     PB46[PB-46 compose 一键部署]
     PB47[PB-47 管理页]
+    PB41[PB-41 个人资料 · Could 未交付]
+    PB43[PB-43 通知 SSE · Could 未交付]
+    PB45[PB-45 列表压测 · Could 未交付]
+    PB48[PB-48 选课审批 · Won't 未纳入]（W-137 补 2026-11-29）
   end
 
   %% Sprint 主干

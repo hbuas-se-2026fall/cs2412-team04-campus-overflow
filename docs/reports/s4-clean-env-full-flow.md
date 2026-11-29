@@ -58,3 +58,5 @@ SMOKE PASS
 - [x] 干净库启动（Flyway 迁移成功）
 - [x] 注册 / 登录 / 发问 / 回答 / 投票 / 采纳全链路 `SMOKE PASS`
 - [x] 数据落库（问题/回答 id=1，acceptedAnswerId 生效）
+
+> **W-112 注（2026-11-29）**：本报告验证的是 **v1.0.0 jar**（2026-11-18 时点）；11-24/25 的安全修复与 #253~#257 未在本干净环境复跑——对最终快照（v1.0.1，`93163a1`）的干净环境验证以 CI run [`46213510675`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/46213510675) 与合并后 develop 最新 run 为准。
