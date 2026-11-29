@@ -4,7 +4,7 @@
 > 基线：`origin/develop` `a823251`（PR #254～#257 合并后；`AdminUserServiceTest` 8 条与 `AdminUsersPage.test.tsx` 2 条已包含在该树）
 > 环境：Windows 11 / JDK 21.0.10 / Maven 3.9.2；前端 Node.js
 > 说明：本报告只记录本轮实际跑过的命令；Testcontainers 集成测试已在 Docker Desktop 29.9.3 上跑通。
-> 复跑记录：2026-11-29 执行 `mvn -B -f backend/pom.xml test -Djacoco.skip=true -DskipITs`，结果 BUILD SUCCESS、**282 单测**；在同一基线重跑前端 Vitest 21 条全绿。测试日志 [`logs/mvn-test-2026-11-29.log`](logs/mvn-test-2026-11-29.log) / provenance [`mvn-test-2026-11-29.md`](logs/mvn-test-2026-11-29.md)。含 Testcontainers 的完整 verify 日志为 282+6： [`logs/mvn-verify-2026-11-29.log`](logs/mvn-verify-2026-11-29.log)；覆盖率另用 `-DskipITs` 在 `a823251` 重跑，四个 domain 的 `check-domain-coverage` 通过，日志 [`logs/mvn-verify-coverage-2026-11-29.log`](logs/mvn-verify-coverage-2026-11-29.log)。
+> 复跑记录：2026-11-29 执行 `mvn -B -f backend/pom.xml test -Djacoco.skip=true -DskipITs`，结果 BUILD SUCCESS、**282 单测**；在同一基线重跑前端 Vitest 21 条全绿。测试日志 [`logs/mvn-test-2026-11-29.log`](logs/mvn-test-2026-11-29.log) / provenance [`mvn-test-2026-11-29.md`](logs/mvn-test-2026-11-29.md)。含 Testcontainers 的完整 verify 日志为 282+7： [`logs/mvn-verify-7it-2026-11-29.log`](logs/mvn-verify-7it-2026-11-29.log)；覆盖率另用 `-DskipITs` 在 `a823251` 重跑，四个 domain 的 `check-domain-coverage` 通过，日志 [`logs/mvn-verify-coverage-2026-11-29.log`](logs/mvn-verify-coverage-2026-11-29.log)。
 
 ## 一、后端单元测试
 
@@ -35,7 +35,7 @@ mvn -o test -Djacoco.skip=true -DskipITs
 | `co-bootstrap` | 8（ArchUnit 1 + EnvironmentGuard 7） |
 
 > 另有 `CampusOverflowFlowIT` 6 条集成测试由 failsafe 执行，已于 2026-11-27 在 Docker Desktop 29.9.3 + Testcontainers 上跑通；
-> 完整口径为 **282 单测 + 6 集成 = 288**。
+> 完整口径为 **282 单测 + 7 集成 = 289**。
 
 ## 二、前端
 

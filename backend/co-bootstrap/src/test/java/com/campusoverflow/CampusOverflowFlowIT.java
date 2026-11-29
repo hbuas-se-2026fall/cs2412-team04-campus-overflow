@@ -3,6 +3,7 @@ package com.campusoverflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -303,6 +304,77 @@ class CampusOverflowFlowIT {
                         SELECT applied_delta FROM rep_vote_award
                         WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
                         """, Integer.class, voterId, answerId)).isEqualTo(-2));
+
+        // 撤销投票：实际入账值回到 0，不能留下幽灵票或重复扣分。
+        mvc.perform(put("/api/v1/votes").session(voterA).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"ANSWER\",\"targetId\":" + answerId + ",\"value\":0}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT score FROM qa_answer WHERE id = ?", Integer.class, answerId))
+                .isZero();
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("""
+                        SELECT applied_delta FROM rep_vote_award
+                        WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
+                        """, Integer.class, voterId, answerId)).isZero());
+    }
+
+    @Test
+    void 并发回复与删除顶层评论不会留下孤儿回复() throws Exception {
+        register("2026031", "评论作者甲", "it-comment-author@campus.edu.cn");
+        register("2026032", "评论回复者", "it-comment-replier@campus.edu.cn");
+        MockHttpSession author = login("2026031");
+        MockHttpSession replier = login("2026032");
+
+        long questionId = idOf(mvc.perform(post("/api/v1/questions").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"删除顶层评论时并发回复应如何处理？",
+                                 "body":"评论树要求删除顶层评论级联删除回复；并发回复不能留下孤儿节点。",
+                                 "tags":["评论","并发","测试"]}
+                                """))
+                .andExpect(status().isCreated()).andReturn());
+        long answerId = idOf(mvc.perform(post("/api/v1/questions/" + questionId + "/answers").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"这条回答用于挂评论与回复。\"}"))
+                .andExpect(status().isCreated()).andReturn());
+
+        long commentId = idOf(mvc.perform(post("/api/v1/comments").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"ANSWER\",\"targetId\":" + answerId + ",\"body\":\"顶层评论\"}"))
+                .andExpect(status().isCreated()).andReturn());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<Integer> deleteComment = () -> {
+                ready.countDown();
+                if (!go.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("并发删除未开始");
+                return mvc.perform(delete("/api/v1/comments/" + commentId).session(author).with(csrf()))
+                        .andReturn().getResponse().getStatus();
+            };
+            Callable<Integer> replyComment = () -> {
+                ready.countDown();
+                if (!go.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("并发回复未开始");
+                return mvc.perform(post("/api/v1/comments").session(replier).with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"targetType\":\"ANSWER\",\"targetId\":" + answerId
+                                        + ",\"parentId\":" + commentId + ",\"body\":\"并发回复\"}"))
+                        .andReturn().getResponse().getStatus();
+            };
+            Future<Integer> deleted = pool.submit(deleteComment);
+            Future<Integer> replied = pool.submit(replyComment);
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            assertThat(deleted.get(10, TimeUnit.SECONDS)).isEqualTo(204);
+            assertThat(replied.get(10, TimeUnit.SECONDS)).isIn(201, 404, 409, 422);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM qa_comment WHERE parent_id = ?", Integer.class, commentId)).isZero();
     }
 
     private long register(String username, String displayName, String email) throws Exception {

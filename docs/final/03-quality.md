@@ -37,13 +37,13 @@ S4 收口起删除 `SPRINT_MODULES`，单元测试与覆盖率门禁恢复全量
 | co-reputation-infrastructure | 3 | 10.30% | — |
 | co-discovery-domain | 6 | **78.49%** | ✅ |
 | co-discovery-application | 29 | 94.68% | — |
-| co-bootstrap | 8（ArchUnit 1 + EnvironmentGuard 7） | 6.38% | 分层约束；另有 FlowIT 6 条 |
+| co-bootstrap | 8（ArchUnit 1 + EnvironmentGuard 7） | 6.38% | 分层约束；另有 FlowIT 7 条 |
 | **合计（surefire，`-DskipITs`）** | **282** | — | — |
 
 > 覆盖率来自 JaCoCo `jacoco.csv` 汇总（LINE COVERED / (COVERED+MISSED)）；四个 domain 模块在本地与 CI 均执行 `check-domain-coverage`。根 POM 已把 agent/report/check 的 exec 路径统一到 `${jacoco.dataFile}`；本次用 `-Djacoco.dataFile=E:/tmp/coverage-109b.exec`，四个 domain 均输出 “All coverage checks have been met.”。原始日志与 provenance 见 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log) / [`mvn-verify-coverage-2026-11-29.md`](../qa/logs/mvn-verify-coverage-2026-11-29.md)。
 
 > **实测口径（2026-11-29，a823251 + 本轮审计修复）**：上表单元测试数来自 surefire XML；本地另跑
-> `mvn -o verify`（含 Testcontainers）得 **FlowIT 6** 条全绿，总口径 **282 单测 + 6 集成 = 288**；前端组件测试 **21** 条（Vitest：errors 8 + BountyDialog 6 + AdminUsersPage 5 + Notifications 2）。
+> `mvn -o verify`（含 Testcontainers）得 **FlowIT 7** 条全绿，总口径 **282 单测 + 7 集成 = 289**；前端组件测试 **21** 条（Vitest：errors 8 + BountyDialog 6 + AdminUsersPage 5 + Notifications 2）。
 > **口径说明（审计 P-02/04/10）**：测试数由 surefire/failsafe 的 XML 汇总得出；历史文档里出现过的 165 / 168 / 174 / 204 / 252 / 268 是不同日期、不同参数（是否 `-DskipITs`、是否含 failsafe、合并前后）的批次，引用时必须注明日期与命令，不要混用。
 
 四个 domain 模块的报告截图与原始 CSV 逐模块归档（不复用同一张图，便于当场复核）：
@@ -108,7 +108,7 @@ mvn -B -f backend/pom.xml test
 mvn -B -f backend/pom.xml verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-> 2026-11-29 覆盖率复跑（`a823251` 基线）：全仓 27 个模块 `mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec` → **BUILD SUCCESS**，四个 domain 的 `report`/`check-domain-coverage` 均执行且通过；原始日志 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log)。含 Testcontainers 的测试日志仍为 [`mvn-verify-with-it-2026-11-27-v2.log`](../qa/logs/mvn-verify-with-it-2026-11-27-v2.log)（282 单测 + 6 FlowIT，含新增同用户并发投票 IT；该日志的 JaCoCo 部分曾被跳过，不能用作覆盖率证据）。完整 verify 日志：[`mvn-verify-2026-11-29.log`](../qa/logs/mvn-verify-2026-11-29.log)。
+> 2026-11-29 覆盖率复跑（`a823251` 基线）：全仓 27 个模块 `mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec` → **BUILD SUCCESS**，四个 domain 的 `report`/`check-domain-coverage` 均执行且通过；原始日志 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log)。含 Testcontainers 的测试日志仍为 [`mvn-verify-with-it-2026-11-27-v2.log`](../qa/logs/mvn-verify-with-it-2026-11-27-v2.log)（该日志为 281 单测 + 5 FlowIT；其 JaCoCo 部分曾被跳过，不能用作覆盖率证据）。完整 verify 日志：[`mvn-verify-7it-2026-11-29.log`](../qa/logs/mvn-verify-7it-2026-11-29.log)。
 
 ## 3.7 已知风险
 

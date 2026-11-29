@@ -48,7 +48,7 @@ mvn clean test          # 结果决定第 3 节怎么填，红也要截，见 3.
 > **CI run 号口径（2026-11-27，审计 P-03/P-04）**：表格里的 run 号与截图右上角的 run 号不一致时，以「run 号 + sha」成对出现的一处为准。
 > 当前代码基线为 develop `a823251`（PR #254～#257）；**该 HEAD 的 GitHub Actions run 本地未记录**。最近可核验的全量 run 是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
 > 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，当时汇总 **277 单测 + 4 集成 = 281**、前端 6 条。
-> 本地在 `a823251` 实跑为 **282 单测 + 6 集成 = 288**、前端 **21** 条；两套数字必须按 commit/run 分开引用。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
+> 本地在 `a823251` 实跑为 **282 单测 + 7 集成 = 289**、前端 **21** 条；两套数字必须按 commit/run 分开引用。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
 
 > **JDK 口径（2026-11-27 复核，审计 P-01）**：房国栋机器默认 PATH 上的 `java` 是 1.8.0_481、`javac` 未安装，
 > 因此直接跑 `collect-env.ps1` 会得到 `[FAIL] JDK 21`，与 `env-fangguodong.png`（10-29 首采）显示一致。
@@ -119,7 +119,7 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 | 刘俊琒 | ✅ 全绿（S4 收口后） | 无 | ✅ 27 个模块、165 个用例全绿 | [`logs/mvn-test-liujunfeng.log`](logs/mvn-test-liujunfeng.log) + [`screenshots/mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png) |
 | 青岑 | ✅ QA 两模块绿（交付时 42+32） | 无 | ✅ 交付时 `co-qa-domain` 42、`co-qa-application` 32；2026-11-27 当前为 44、56 | [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
-> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现；当前 `a823251` 本地为 282 单测 + 6 FlowIT、前端 21 条，见 [`final-test-report.md`](../qa/final-test-report.md)，最终 HEAD 的 CI run 仍待补。保留历史失败口径仅用于说明当时的红/绿证据。
+> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现；当前 `a823251` 本地为 282 单测 + 7 FlowIT、前端 21 条，见 [`final-test-report.md`](../qa/final-test-report.md)，最终 HEAD 的 CI run 仍待补。保留历史失败口径仅用于说明当时的红/绿证据。
 
 ---
 
