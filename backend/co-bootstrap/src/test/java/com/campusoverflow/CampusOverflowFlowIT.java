@@ -237,6 +237,74 @@ class CampusOverflowFlowIT {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void 同一用户并发投同一回答只保留一条投票与一条实际入账() throws Exception {
+        register("2026021", "同号并发作者", "it-author2@campus.edu.cn");
+        register("2026022", "同号并发答主", "it-answerer2@campus.edu.cn");
+        long voterId = register("2026023", "同号并发投票者", "it-voter2@campus.edu.cn");
+        MockHttpSession author = login("2026021");
+        MockHttpSession answerer = login("2026022");
+        MockHttpSession voterA = login("2026023");
+        MockHttpSession voterB = login("2026023");
+
+        long questionId = idOf(mvc.perform(post("/api/v1/questions").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"同一用户并发投票会不会重复入账？",
+                                 "body":"同一账号两个会话同时给同一回答投赞成票，唯一键与问题行锁应保证只保留一条记录。",
+                                 "tags":["并发","投票","测试"]}
+                                """))
+                .andExpect(status().isCreated()).andReturn());
+
+        long answerId = idOf(mvc.perform(post("/api/v1/questions/" + questionId + "/answers").session(answerer).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":\"用两个同账号会话并发首票，最后应只有一条 qa_vote 与一条 rep_vote_award。\"}"))
+                .andExpect(status().isCreated()).andReturn());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Future<Integer> first = pool.submit(castVote(voterA, answerId, ready, go));
+            Future<Integer> second = pool.submit(castVote(voterB, answerId, ready, go));
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM qa_vote WHERE target_type = 'ANSWER' AND target_id = ?",
+                Integer.class, answerId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT score FROM qa_answer WHERE id = ?", Integer.class, answerId))
+                .isEqualTo(1);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM rep_vote_award
+                    WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
+                    """, Integer.class, voterId, answerId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    SELECT applied_delta FROM rep_vote_award
+                    WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
+                    """, Integer.class, voterId, answerId)).isEqualTo(10);
+        });
+
+        // 改投反对：按实际入账值回滚，而不是按票面 10 回滚。
+        mvc.perform(put("/api/v1/votes").session(voterA).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"ANSWER\",\"targetId\":" + answerId + ",\"value\":-1}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT score FROM qa_answer WHERE id = ?", Integer.class, answerId))
+                .isEqualTo(-1);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("""
+                        SELECT applied_delta FROM rep_vote_award
+                        WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
+                        """, Integer.class, voterId, answerId)).isEqualTo(-2));
+    }
+
     private long register(String username, String displayName, String email) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

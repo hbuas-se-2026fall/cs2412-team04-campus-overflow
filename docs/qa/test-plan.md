@@ -58,7 +58,7 @@
 
 | 用例 | 最终覆盖证据 |
 | --- | --- |
-| T-01～T-05 认证 | `final-test-report.md` 的 282 单测 + `scripts/smoke/`；FlowIT 5 条已在本地 Testcontainers 跑通，CI 最终 HEAD 待补 |
+| T-01～T-05 认证 | `final-test-report.md` 的 282 单测 + `scripts/smoke/`；FlowIT 6 条已在本地 Testcontainers 跑通，CI 最终 HEAD 待补 |
 | T-06～T-08 课程 | `co-identity-application` 12 条 + 前端课程页 |
 | T-09～T-11 前端 | `frontend` Vitest 21 条 + 手工走查截图 |
 | T-12 发布问题 | 已实现；`co-qa-domain` 44 条、`co-qa-application` 56 条 |
