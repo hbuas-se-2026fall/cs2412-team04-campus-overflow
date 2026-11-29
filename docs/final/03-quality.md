@@ -3,7 +3,7 @@
 > 答辩口径：先给结论（CI 门禁以最终 HEAD 为准、本地单测/覆盖率/冒烟可跑；**Sonar baseline `3750111` PASSED，当前 HEAD 待复扫**），再按需展开 CI 与报告。
 > 数据截至：2026-11-27（本地 `mvn verify` 含 Testcontainers + 四域覆盖率重采；最终 HEAD 的 GitHub Actions/Sonar 仍待补）。
 
-## 3.1 CI 门禁（五个后端阶段 + 前端）
+## 3.1 CI 门禁（后端五阶段 + 前端 + 部署配置校验 + 镜像构建）（2026-11-29 W-87 补列）
 
 `.github/workflows/ci.yml`：
 
@@ -15,6 +15,8 @@
 | 4 覆盖率门禁 | `mvn verify -DskipITs -Djacoco.skip=false` | 全量 domain 行覆盖 ≥ 0.70 |
 | 5 集成测试 | `mvn verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false` | 硬门禁：Testcontainers 起 MySQL/Redis，失败即阻断 |
 | 前端 | `npm run lint` + `npm run format:check` + `npm run typecheck` + `npm run test:run` + `npm run build` | ESLint、Prettier、类型检查、组件单测（Vitest）、构建 |
+| 6 部署配置校验（compose job） | `docker compose config` 三套 + `nginx -t`（PR #253 新增） | compose/nginx 配置可解析，防坏配置入主干 |
+| 7 容器镜像构建（images job） | `docker build` backend/frontend（仅 push main） | 交付物可构建 |
 
 S4 收口起删除 `SPRINT_MODULES`，单元测试与覆盖率门禁恢复全量模块；集成测试同时改为硬门禁。
 
@@ -90,7 +92,7 @@ BUG-003 于 2026-11-17 复核关闭：`main` 为 2 Approve + 后端/前端/容�
 - `v0.9.0` → `579ea59`（S3 RC tag；正式内容随 v1.0.0 进 main）
 - `v1.0.0` → `10925c7`（main，PR #135；GitHub Release）
 
-> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；完整材料在 `develop` `4254616`，v1.0.1 重发尚未完成。不能把 tag 内快照当作最终材料。
+> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；完整材料见 main 标签 `v1.0.1`（`08613ec`，2026-11-28 已发布）。不能把 v1.0.0 tag 内快照当作最终材料。
 
 详见 [`docs/reports/release-v0.2.0-v0.3.0.md`](../reports/release-v0.2.0-v0.3.0.md)。
 - 可观测性四面板与对账指标演练：[`docs/reports/t4-04-observability.md`](../reports/t4-04-observability.md)；UI 截图 [`screenshots/grafana/grafana-four-panels.png`](screenshots/grafana/grafana-four-panels.png)
@@ -117,6 +119,6 @@ mvn -B -f backend/pom.xml verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=f
 | BUG-003（已关闭） | 曾因 develop 无必需状态检查，CI 失败不一定阻断合并 | 2026-11-17 通过规则集 #27436601 启用 `后端构建与验证`/`前端构建`；`enforce_admins=true`，改作业名需同步规则集 |
 | 本地 JDK 25 下 JaCoCo 0.8.12 agent 不兼容 | 本机取证需 `-Djacoco.skip=true` | 统一用 JDK 21 取证；CI 固定 21 |
 | 集成测试已硬门禁 | 失败即阻断，不再漏过端到端问题 | 阶段 5 移除了 `continue-on-error`，Testcontainers 起 MySQL/Redis；见 ADR-009 |
-| Sonar Quality Gate（baseline PASSED，HEAD 待复扫） | 曾因 `java:S5998` 与覆盖率卡线导致 Lab 7 门禁 Failed | 2026-11-25 baseline `3750111` 复扫 **Gate PASSED**（Bugs 0 / Vulnerabilities 0 / 安全热点 100% / Coverage 73.8% / 219 单测）；该 baseline 早于 develop HEAD `4254616`（2026-11-27 合并 PR #254 后），之后的 HEAD 尚未复扫，不能写成“最终代码已通过” |
+| Sonar Quality Gate（baseline PASSED，HEAD 待复扫） | 曾因 `java:S5998` 与覆盖率卡线导致 Lab 7 门禁 Failed | 2026-11-25 baseline `3750111` 复扫 **Gate PASSED**（Bugs 0 / Vulnerabilities 0 / 安全热点 100% / Coverage 73.8% / 219 单测）；该 baseline 早于交付标签 `v1.0.1`（`08613ec`），之后的 HEAD 尚未复扫，不能写成"最终代码已通过"（2026-11-29 W-85 锚定改写） |
 | 排行榜 Redis 数据可重建 | 周期榜为派生数据，Redis 丢失/误清会偏低 | 2026-11-25 实现 `LeaderboardService.rebuild` + `POST /api/v1/admin/leaderboard/rebuild`，以声誉账本为准重算；总榜读账户表不受影响 |
 | Sonar 覆盖率 73.8% 接近 70% 阈值 | 新增低覆盖代码可能让门禁回红 | 新代码需带测试；`infrastructure/interfaces` 已按既有政策排除；当前 New Code 覆盖率 88.2% |

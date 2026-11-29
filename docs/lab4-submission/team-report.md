@@ -59,7 +59,7 @@ mvn spring-boot:run -pl co-bootstrap
 | 任务 | 内容 | 负责人 | 交付状态 |
 | --- | --- | --- | --- |
 | T1-01～02 | MarkdownBody、Tags、Question 聚合 | A 刘俊琒 | 已合入 `develop` |
-| T1-03～04 | Question.accept、Answer 聚合 | B 魏志国 | 已合入 `develop` |
+| T1-03～04 | Question.accept、Answer 聚合 | B 魏志国（主责；**W-101 注 2026-11-29**：git 历史显示领域首版提交 `dd39bbe` 作者为青岑 `1350735644@qq.com`——B 主责、协作代实现模式，B 复核并承担验收，与 sprint-3 的「B 代 A」同类） | 已合入 `develop` |
 | T1-05 | Vote、Comment 聚合 | C 青岑 | 已合入 `develop` |
 | T1-06 | 领域边界测试（12 条） | E 陈明哲 | 已合入 `develop` |
 | T1-07～08 | QuestionCommandService、AnswerCommandService | A、B | 已合入 `develop` |

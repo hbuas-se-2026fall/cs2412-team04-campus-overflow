@@ -38,7 +38,7 @@
 - 按方案 A 修改：`^[\\w.+-]+@[\\w.-]+$`，去掉所有重复分组；
 - `User.checkEmail` 补域名校验：不含 `..`、不以 `.` 开头/结尾、必须含 `.`；
 - `UserTest` 增加长 local part 与畸形域名用例。
-- ✅ **已复扫确认归零（2026-11-25）**：在 `3750111` 基线上 Quality Gate **PASSED**，Bugs 0 / Vulnerabilities 0 / Coverage 73.8% / 219 单测。该基线不是当前 HEAD；当前 develop HEAD（4254616）为 281 单测，需在最终提交上重扫。证据：[`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md)。
+- ✅ **已复扫确认归零（2026-11-25）**：在 `3750111` 基线上 Quality Gate **PASSED**，Bugs 0 / Vulnerabilities 0 / Coverage 73.8% / 219 单测。该基线不是当前 HEAD；交付标签 v1.0.1（08613ec）为 281 单测，需在最终提交上重扫（W-106 锚定改写）。证据：[`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md)。
 
 ### DOC-01 / DOC-02
 

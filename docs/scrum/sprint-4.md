@@ -25,7 +25,7 @@
 | T4-01 | develop→main 发布 PR、v1.0.0 tag、GitHub Release、部署验证 | 陈明哲（SM）/ 魏志国（PO 审批） | ✅ PR #135 → `10925c7`；tag `v1.0.0`；[Release](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0) |
 | T4-08 | 两次彩排：≤15 分钟、每人 ≥2 分钟、两次顺利 | 陈明哲组织 / 全员 | ⬜ 第一次 2026-11-17、第二次发布后，见 [`rehearsal-log.md`](../final/rehearsal-log.md) |
 | T4-06 | 容量项（PB-41/43/45）范围决策：做或不做都要留痕 | 房国栋（记录：刘俊琒） | ✅ 三项均不做，理由/替代/后续见 [`s4-deferred-items-decision.md`](../reports/s4-deferred-items-decision.md) |
-| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、视频（`docs/final/demo-v1.0.0.webm`）与 **5/5 个人总结**（陈明哲、青岑、魏志国、刘俊琒、房国栋）已入库（#154）；仅剩两次彩排记录 |
+| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、视频 9.4 交付物为 **5:00 mp4**（`demo-v1.0.0-5min.mp4`，webm 为 55s 早期短版录制源，W-89 口径更正）与 **5/5 个人总结**（陈明哲、青岑、魏志国、刘俊琒、房国栋）已入库（#154）；仅剩两次彩排记录 |
 
 ## 三、发布检查（T4-01）
 

@@ -35,6 +35,8 @@ mvn -f backend/pom.xml -pl co-qa/co-qa-application -am test \
     -Dtest='QaQueryApiImplTest,QuestionCommandServiceTest,QuestionQueryServiceTest'
 ```
 
+> （W-110 注 2026-11-29：本文件命令为 Lab4 时点历史命令，当时后端以 `demo` 单 profile 启动；现行要求 `dev,demo` 双 profile 或显式注入 `DB_PASSWORD`/`CO_FIELD_KEY`，见 README §运行。）
+
 > 交付时 `co-qa-application` 全量 28 条中有 2 条红（`AnswerAndVoteServiceTest` 的 `submitAnswerPublishesEventAndBumpsCounter`、`onlyAskerOrCourseManagerCanAccept`）。
 > 这两条属 B（魏志国）的 T1-03，在**干净的 `develop` 工作树**上同样失败（断言期望 1L/2L 与实际 2L/1L 对调），不是本 PR 引入；已在 PR 里留给 B 处理，**后由 B 的 PR #89 修复，合并后 28 条全绿**。
 

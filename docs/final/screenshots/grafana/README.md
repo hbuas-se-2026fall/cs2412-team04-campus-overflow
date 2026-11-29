@@ -19,5 +19,5 @@
 ## 复现
 
 - Dashboard / provisioning 源码：`deploy/grafana/dashboards/campus-overflow.json`、`deploy/grafana/provisioning/`；
-- 有 Docker 的机器：`docker compose -f deploy/docker-compose.yml --profile observability up -d --build`；
+- 有 Docker 的机器：`docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile observability up -d --build`（W-109 注 2026-11-29 补密钥前缀；历史运行无此前缀）；
 - 本次无 Docker，使用 Grafana/Prometheus Windows 二进制 + 同一份 provisioning，数据源指向本机 9090/8080。

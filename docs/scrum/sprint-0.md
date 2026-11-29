@@ -28,11 +28,11 @@
 
 > 三问：昨天完成什么 / 今天做什么 / 有什么阻塞。时间为站会当日 10:00，时长 ≤15 分钟。
 
-### 2026-10-24（周六）
+### 2026-10-24（周六加场，非工作日站会；W-71 注：S0 期为赶 Lab1 交付自愿加班）
 
 | 成员 | 昨日完成 | 今日计划 | 阻塞 |
 | --- | --- | --- | --- |
-| 魏志国 PO | 组织邀请、仓库初始化 | 看板四列与 48 条 PBI 导入 | 无 |
+| 魏志国 PO | 组织邀请、仓库初始化 | 看板四列与 48 条 PBI 导入（首次提交 2026-10-27，10-24 会时为外部草稿口径；W-25 注） | 无 |
 | 陈明哲 SM | 事件风暴初稿、角色卡拆解 | CODEOWNERS / Issue 模板 / PR 模板 | 无 |
 | 刘俊琒 SM | 分支保护规则草案 | 配置 develop/main 保护 | 仓库 Admin 权限未到位 |
 | 青岑 Dev/QA | DDD 上下文映射草稿 | D1 事件目录（30 条） | 无 |
@@ -73,7 +73,7 @@
 | 3 | 团队章程、角色承诺书、团队约定、DoR/DoD | `docs/team/charter-v1.0.md`、`role-commitment.md`（5 人签署 2026-10-26）、PR #24 | ✅ |
 | 4 | DDD 文档：事件风暴（S0 当时为 30 事件，2026-11-25 已修订为 14 个实际事件）/ 4 上下文、上下文映射、词汇表 | `docs/ddd/event-storming.png`、`events.md`、`context-map.md`、`glossary.md`、PR #17/#18 | ✅ |
 | 5 | 架构理解笔记 | `docs/notes/architecture.md`；T0-05 讲解分工见其第 8 节 | ✅ |
-| 6 | 渐进式 CI 门禁 + ADR-009 | `.github/workflows/ci.yml`、`docs/adr/009-渐进式质量门禁.md` | ✅ |
+| 6 | 渐进式 CI 门禁 + ADR-009 | `.github/workflows/ci.yml`、`docs/adr/009-渐进式质量门禁.md` | ⚠️ 部分达成（S0 窗口内配置就绪；CI 首次运行 11-04 晚于 S0 结束 11-02，见上方时点偏差注。W-27 更正） |
 | 7 | Product Backlog（48 PBI）与 Sprint 1 DoR | `docs/backlog/product-backlog.md`、Projects 看板 | ✅ |
 | 8 | 环境版本矩阵 + 每人截图 + `mvn clean test` 记录 | `docs/lab1-submission/env-matrix.md`、`env/` | ⚠️ S0 时 2/5，后续补采（见 §五） |
 | 9 | 版本标签 v0.1.0 | 指向 `704cd60`，2026-11-16 补打 | ⚠️ 补打 |
