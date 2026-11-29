@@ -43,13 +43,12 @@ mvn clean test          # 结果决定第 3 节怎么填，红也要截，见 3.
 | 魏志国 | `2123345397-star` | Windows 11（`10.0.26200`）Git Bash（MINGW64） | ⚠️ 25.0.2（达标线 21；本机为更高版本，CI 固定 JDK 21） | 3.9.13 | v24.21.0 / npm 11.19.0 | 2.55.0.windows.5 | 29.9.2（Engine running） | 2026-11-16 | ✅ [`env-weizhiguo.png`](env/env-weizhiguo.png) | ✅ [`logs/mvn-test-weizhiguo.log`](logs/mvn-test-weizhiguo.log) + [`screenshots/mvn-test-weizhiguo.png`](screenshots/mvn-test-weizhiguo.png) |
 | 陈明哲 | `cmz666-BOT` | Windows 11（`10.0.26200`） | 21.0.10 | 3.9.9 | v24.21.0 / npm 11.19.0 | 2.56.0.windows.2 | ⬜ 未安装（见 §6；全栈 compose 由房国栋机器验证） | 2026-11-16 | ✅ [`env-chenmingzhe.png`](env/env-chenmingzhe.png) | ✅ [`mvn-test-chenmingzhe.png`](screenshots/mvn-test-chenmingzhe.png)（历史 CI run 45742927110 / `62332d2`：264 单测 + FlowIT 4 = **268**；`P5` 修复分支本地 277 单测 / 总口径 281，已在 PR #253 的 CI run [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）上跑通全量；204 为更早批次）+ [`logs/mvn-test-chenmingzhe.log`](logs/mvn-test-chenmingzhe.log) |
 | 刘俊琒 | `Liujunfeng520` | Microsoft Windows 10.0.19045 | 21.0.11（java/javac 同版本） | 3.9.11 | v24.20.0 / npm 11.19.0 | 2.56.0.windows.2 | ⬜ 未安装（见 §6） | 2026-11-17 | ✅ [`env-liujunfeng.png`](env/env-liujunfeng.png) | ✅ [`mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png) + [`logs/mvn-test-liujunfeng.log`](logs/mvn-test-liujunfeng.log) |
-| 青岑 | `qing963666` | Microsoft Windows 10.0.26200 | 21.0.10 | 3.9.2 | v26.13.0 / npm 11.20.0 | —（未采集） | 29.9.2 | 2026-11-09 | ✅ [`env-qingcen.png`](env/env-qingcen.png) | ✅ [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
+| 青岑 | `qing963666` | Microsoft Windows 10.0.26200 | 21.0.10 | 3.9.2 | v26.13.0 / npm 11.20.0 | 2.55.0.windows.5（2026-11-29 文本补采；截图待补） | 29.9.2 | 2026-11-09 | ✅ [`env-qingcen.png`](env/env-qingcen.png) | ✅ [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
 > **CI run 号口径（2026-11-27，审计 P-03/P-04）**：表格里的 run 号与截图右上角的 run 号不一致时，以「run 号 + sha」成对出现的一处为准。
-> 当前可核验的全量（2026-11-28 更新）：develop `4254616`（PR #254 合并后）CI 绿；此前一次是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
-> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，
-> 汇总 **277 单测 + 4 集成 = 281**，前端组件测试 6 条。历史 run `45742927110`（`62332d2`）对应 268，
-> 仅作旧批次对照，不再作为验收口径。
+> 当前代码基线为 develop `a823251`（PR #254～#257）；**该 HEAD 的 GitHub Actions run 本地未记录**。最近可核验的全量 run 是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
+> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，当时汇总 **277 单测 + 4 集成 = 281**、前端 6 条。
+> 本地在 `a823251` 实跑为 **281 单测 + 5 集成 = 286**、前端 **16** 条；两套数字必须按 commit/run 分开引用。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
 
 > **JDK 口径（2026-11-27 复核，审计 P-01）**：房国栋机器默认 PATH 上的 `java` 是 1.8.0_481、`javac` 未安装，
 > 因此直接跑 `collect-env.ps1` 会得到 `[FAIL] JDK 21`，与 `env-fangguodong.png`（10-29 首采）显示一致。
@@ -120,7 +119,7 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 | 刘俊琒 | ✅ 全绿（S4 收口后） | 无 | ✅ 27 个模块、165 个用例全绿 | [`logs/mvn-test-liujunfeng.log`](logs/mvn-test-liujunfeng.log) + [`screenshots/mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png) |
 | 青岑 | ✅ QA 两模块绿（交付时 42+32） | 无 | ✅ 交付时 `co-qa-domain` 42、`co-qa-application` 32；2026-11-27 当前为 44、56 | [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
-> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现，全仓 2026-11-27 为 281 单测 + 5 FlowIT，见 [`final-test-report.md`](../qa/final-test-report.md)。保留历史失败口径仅用于说明当时的红/绿证据。
+> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现；当前 `a823251` 本地为 281 单测 + 5 FlowIT、前端 16 条，见 [`final-test-report.md`](../qa/final-test-report.md)，最终 HEAD 的 CI run 仍待补。保留历史失败口径仅用于说明当时的红/绿证据。
 
 ---
 
