@@ -377,6 +377,62 @@ class CampusOverflowFlowIT {
                 "SELECT COUNT(*) FROM qa_comment WHERE parent_id = ?", Integer.class, commentId)).isZero();
     }
 
+    @Test
+    void 热门标签按课程可见范围过滤且匿名只看公开标签() throws Exception {
+        long memberId = register("2026041", "标签成员", "it-tag-member@campus.edu.cn");
+        register("2026042", "标签路人", "it-tag-outsider@campus.edu.cn");
+        MockHttpSession member = login("2026041");
+        MockHttpSession outsider = login("2026042");
+
+        long publicQuestionId = idOf(mvc.perform(post("/api/v1/questions").session(member).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"公开标签应该对匿名访客可见吗？",
+                                 "body":"公开问题没有课程归属，它的标签应该出现在匿名热门标签里。",
+                                 "tags":["公开标签2001"]}
+                                """))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(publicQuestionId).isPositive();
+
+        jdbc.update("""
+                INSERT INTO id_course (code, name, term, teacher_id, created_at)
+                VALUES ('TAG2001', '标签可见性测试课', '2026-秋', ?, NOW(6))
+                """, memberId);
+        Long courseId = jdbc.queryForObject(
+                "SELECT id FROM id_course WHERE code = 'TAG2001' AND term = '2026-秋'", Long.class);
+        jdbc.update("""
+                INSERT INTO id_course_member (course_id, user_id, role, joined_at)
+                VALUES (?, ?, 'STUDENT', NOW(6))
+                """, courseId, memberId);
+
+        mvc.perform(post("/api/v1/questions").session(member).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"courseId":%d,"title":"课程标签不应该出现在匿名热门标签里",
+                                 "body":"课程问题只有课程成员可见，它的标签也必须按 viewer 的课程范围过滤。",
+                                 "tags":["课程标签2001"]}
+                                """.formatted(courseId)))
+                .andExpect(status().isCreated());
+
+        // 匿名：公开标签可见，课程标签不可见
+        mvc.perform(get("/api/v1/tags/popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='公开标签2001')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.name=='课程标签2001')]").isEmpty());
+
+        // 非成员：同样只能看到公开标签
+        mvc.perform(get("/api/v1/tags/popular").session(outsider))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='公开标签2001')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.name=='课程标签2001')]").isEmpty());
+
+        // 课程成员：公开 + 自己课程标签
+        mvc.perform(get("/api/v1/tags/popular").session(member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='公开标签2001')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.name=='课程标签2001')]").isNotEmpty());
+    }
+
     private long register(String username, String displayName, String email) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
