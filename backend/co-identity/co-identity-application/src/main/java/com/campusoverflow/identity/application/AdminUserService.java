@@ -1,6 +1,7 @@
 package com.campusoverflow.identity.application;
 
 import com.campusoverflow.identity.api.event.UserRegisteredEvent;
+import com.campusoverflow.identity.api.event.UserRoleChangedEvent;
 import com.campusoverflow.identity.domain.PasswordHasher;
 import com.campusoverflow.identity.domain.PasswordPolicy;
 import com.campusoverflow.identity.domain.User;
@@ -87,6 +88,10 @@ public class AdminUserService {
         users.save(user);
         sessions.revokeAll(user.username());
         audit.record("ROLE_CHANGED", actor.userId(), "USER", String.valueOf(userId), old + " -> " + role);
+        // 通知 Reputation 幂等补发晋升积分（审计 W-67/Q-67，PO 决策：晋升补发一次/每用户每角色）；
+        // 降级/平调由订阅方按 initialPoints(newRole)==0 自然忽略。
+        events.publish(new UserRoleChangedEvent(EventIds.next(), clock.instant(), userId, user.username(),
+                old, role));
     }
 
     /** 禁用账号：领域校验（ADMIN、不能禁自己 ID-1007）→ 保存 → 撤销全部会话 → 审计。 */

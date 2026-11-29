@@ -10,6 +10,7 @@ import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.NotFoundException;
 import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.Role;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -52,11 +53,13 @@ public class CourseService {
         courses.saveMember(CourseMember.student(courseId, actor.userId(), clock.instant()));
     }
 
-    /** 课程教师或管理员调整成员角色（例如任命助教）。 */
+    /** 课程教师或管理员调整成员角色（例如任命助教）。创建人还须当前仍是全局 TEACHER——
+     * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
         Course course = loadCourse(courseId);
-        if (!actor.isAdmin() && course.teacherId() != actor.userId()) {
+        if (!actor.isAdmin()
+                && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
             throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以调整成员角色");
         }
         CourseMember member = courses.findMember(courseId, userId)
