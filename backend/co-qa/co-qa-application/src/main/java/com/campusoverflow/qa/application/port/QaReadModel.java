@@ -39,5 +39,9 @@ public interface QaReadModel {
     /** 当前用户在该问题及其回答上的投票，key 形如 "QUESTION:10"、"ANSWER:50"。 */
     Map<String, Integer> findMyVotes(long voterId, long questionId, Collection<Long> answerIds);
 
-    List<TagView> popularTags(int limit);
+    /**
+     * 热门标签。allCourses=true 表示管理员可见全部课程；否则只统计公开问题 +
+     * visibleCourseIds 中的课程问题。匿名调用时 visibleCourseIds 为空，即只返回公开标签。
+     */
+    List<TagView> popularTags(int limit, boolean allCourses, Collection<Long> visibleCourseIds);
 }

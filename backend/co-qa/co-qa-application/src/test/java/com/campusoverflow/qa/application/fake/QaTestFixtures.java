@@ -327,6 +327,7 @@ public final class QaTestFixtures {
         public final List<Long> listCalls = new ArrayList<>();
         public final List<Long> detailCalls = new ArrayList<>();
         public final List<String> voteLookups = new ArrayList<>();
+        public final List<String> tagScopes = new ArrayList<>();
         public PageRequest lastPage;
 
         @Override
@@ -371,7 +372,8 @@ public final class QaTestFixtures {
         }
 
         @Override
-        public List<TagView> popularTags(int limit) {
+        public List<TagView> popularTags(int limit, boolean allCourses, Collection<Long> visibleCourseIds) {
+            tagScopes.add(allCourses + ":" + visibleCourseIds);
             return tags.stream().limit(limit).toList();
         }
     }

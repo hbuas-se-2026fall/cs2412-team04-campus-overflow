@@ -118,11 +118,30 @@ public class JdbcQaReadModel implements QaReadModel {
     }
 
     @Override
-    public List<TagView> popularTags(int limit) {
-        return jdbc.query("""
-                        SELECT name, question_count FROM qa_tag WHERE question_count > 0
-                        ORDER BY question_count DESC, name LIMIT :limit
-                        """, new MapSqlParameterSource("limit", limit),
+    public List<TagView> popularTags(int limit, boolean allCourses, Collection<Long> visibleCourseIds) {
+        // 不能用 qa_tag.question_count：它包含已删除问题，也不区分课程可见范围。
+        // 直接从“问题-标签”关系计数，并与问题表 JOIN，才能保证匿名/外课程用户看不到课程内标签。
+        StringBuilder sql = new StringBuilder("""
+                SELECT t.tag AS name, COUNT(*) AS question_count
+                FROM qa_question_tag t
+                JOIN qa_question q ON q.id = t.question_id
+                WHERE q.deleted_at IS NULL
+                """);
+        MapSqlParameterSource p = new MapSqlParameterSource("limit", limit);
+        if (!allCourses) {
+            sql.append(" AND (q.course_id IS NULL");
+            if (visibleCourseIds != null && !visibleCourseIds.isEmpty()) {
+                sql.append(" OR q.course_id IN (:visibleCourseIds)");
+                p.addValue("visibleCourseIds", visibleCourseIds);
+            }
+            sql.append(")");
+        }
+        sql.append("""
+                 GROUP BY t.tag
+                 ORDER BY question_count DESC, t.tag
+                 LIMIT :limit
+                """);
+        return jdbc.query(sql.toString(), p,
                 (rs, i) -> new TagView(rs.getString("name"), rs.getLong("question_count")));
     }
 
