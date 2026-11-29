@@ -42,8 +42,8 @@ S4 收口起删除 `SPRINT_MODULES`，单元测试与覆盖率门禁恢复全量
 
 > 覆盖率来自 JaCoCo `jacoco.csv` 汇总（LINE COVERED / (COVERED+MISSED)）；四个 domain 模块在本地与 CI 均执行 `check-domain-coverage`。根 POM 已把 agent/report/check 的 exec 路径统一到 `${jacoco.dataFile}`；本次用 `-Djacoco.dataFile=E:/tmp/coverage-109b.exec`，四个 domain 均输出 “All coverage checks have been met.”。原始日志与 provenance 见 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log) / [`mvn-verify-coverage-2026-11-29.md`](../qa/logs/mvn-verify-coverage-2026-11-29.md)。
 
-> **实测口径（2026-11-27，合并 develop 后）**：上表单元测试数来自 surefire XML；本地另跑
-> `mvn -o verify`（含 Testcontainers）得 **FlowIT 5** 条全绿，总口径 **282 单测 + 5 集成 = 287**；前端组件测试 **16** 条（Vitest：errors 8 + BountyDialog 6 + AdminUsersPage 2）。
+> **实测口径（2026-11-29，a823251 + 本轮审计修复）**：上表单元测试数来自 surefire XML；本地另跑
+> `mvn -o verify`（含 Testcontainers）得 **FlowIT 5** 条全绿，总口径 **282 单测 + 5 集成 = 287**；前端组件测试 **19** 条（Vitest：errors 8 + BountyDialog 6 + AdminUsersPage 5）。
 > **口径说明（审计 P-02/04/10）**：测试数由 surefire/failsafe 的 XML 汇总得出；历史文档里出现过的 165 / 168 / 174 / 204 / 252 / 268 是不同日期、不同参数（是否 `-DskipITs`、是否含 failsafe、合并前后）的批次，引用时必须注明日期与命令，不要混用。
 
 四个 domain 模块的报告截图与原始 CSV 逐模块归档（不复用同一张图，便于当场复核）：
