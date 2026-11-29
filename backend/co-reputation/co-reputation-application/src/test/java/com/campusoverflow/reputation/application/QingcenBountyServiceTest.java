@@ -416,6 +416,19 @@ class QingcenBountyServiceTest {
     }
 
     @Test
+    void deleteQuestionClosesWithoutRefundWhenSponsorAccountIsMissing() {
+        Bounty bounty = seedBounty(50, 7);
+        when(accounts.findByUserId(SPONSOR_ID)).thenReturn(Optional.empty());
+
+        service.closeForDeletedQuestion(QUESTION_ID);
+
+        assertThat(bounty.status()).isEqualTo(BountyStatus.EXPIRED);
+        verify(sponsor, never()).refundFrozen(anyInt());
+        assertThat(events).singleElement().isInstanceOf(BountyClosedEvent.class);
+        assertThat(audits).contains("BOUNTY_CLOSE");
+    }
+
+    @Test
     void settleAcceptedBeforeExpiryAwardsEvenIfProcessedLater() {
         Bounty bounty = seedBounty(50, 1);
         when(qa.hasVisibleAcceptedAnswer(QUESTION_ID)).thenReturn(true);

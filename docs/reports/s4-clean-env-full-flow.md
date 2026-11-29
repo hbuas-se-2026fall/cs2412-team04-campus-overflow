@@ -13,6 +13,8 @@
 | Redis | 5.0（6379，会话/限流） |
 | 冒烟脚本 | `scripts/smoke/smoke.ps1`（T1-15） |
 
+> **边界说明（审计 H-101）**：本记录使用 MySQL 8.4 临时实例 + Redis 5，不是 compose 钉住的 MySQL 8.0.39 / Redis 7；它证明“全新库 + jar”主链路，不可写成“干净 compose 全流程”。compose 版本见 [`s4-clean-env-deploy-verify.md`](s4-clean-env-deploy-verify.md) 与 [`s4-compose-fullstack-verify.md`](s4-compose-fullstack-verify.md)。
+
 ## 二、步骤与结果
 
 ```powershell

@@ -234,13 +234,18 @@ public class BountyService {
         return true;
     }
 
-    /** 问题被删除时关闭其进行中的悬赏并退款；幂等，没有 OPEN 悬赏时无操作。 */
+    /** 问题被删除时关闭其进行中的悬赏并退款；发起人账户缺失时只关闭，幂等。 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void closeForDeletedQuestion(long questionId) {
         bounties.findOpenByQuestion(questionId).ifPresent(bounty -> {
-            ReputationAccount sponsor = accounts.findByUserId(bounty.sponsorId())
-                    .orElseThrow(() -> new NotFoundException("REP-4001", "悬赏发起人账户不存在"));
-            closeAndRefund(bounty, sponsor, clock.instant());
+            Optional<ReputationAccount> sponsor = accounts.findByUserId(bounty.sponsorId());
+            if (sponsor.isEmpty()) {
+                log.error("删除问题 {} 时悬赏 {} 的发起人账户 {} 不存在，关闭悬赏但不退款",
+                        questionId, bounty.id(), bounty.sponsorId());
+                closeWithoutRefund(bounty, clock.instant());
+                return;
+            }
+            closeAndRefund(bounty, sponsor.get(), clock.instant());
         });
     }
 

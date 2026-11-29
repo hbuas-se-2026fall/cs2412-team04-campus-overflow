@@ -1,6 +1,7 @@
 # T2-14 · demo profile 启动与演示数据验证
 
 > 负责人：陈明哲（E）　验证时间：2026-11-15 16:10 / 16:43（Asia/Shanghai）
+> **历史快照**：下文 6 账号 / 3 问题为 2026-11-15 时点；当前 seeder 已扩为 8 账号（含 SeedUser/TestStudent）/ 4 问题，见 `docs/final/03-quality.md` 与 `DemoDataSeeder.java`。
 > 对应验收：`DemoDataSeeder` 能在 `demo` profile 下启动并加载演示数据
 > 原始日志：[`t2-14-demo-startup.log`](t2-14-demo-startup.log)
 

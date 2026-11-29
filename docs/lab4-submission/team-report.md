@@ -131,6 +131,7 @@ PUT /api/v1/questions/{id}/accepted-answer
 ### 5.1 单元测试
 
 ```text
+# 以下为 2026-11 Lab4 交付时快照；当前 a823251 为 44 / 56 / 11
 co-qa-domain:      42 tests, 0 failures
 co-qa-application: 32 tests, 0 failures
 QingcenVoteCommentServiceTest: 9 tests, 0 failures
