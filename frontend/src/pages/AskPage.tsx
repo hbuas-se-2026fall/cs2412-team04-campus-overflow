@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { errorMessage } from '../errors';
 import { useAuth } from '../auth';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 
@@ -21,8 +22,18 @@ export function AskPage() {
    * 因此这里不再用 hasCourse 硬性拦截；仍提示「未加入课程」以便用户知道可以先去加课。
    */
   const hasCourse = (me?.courses?.length ?? 0) > 0;
-  /** 标题与正文都填了才允许点击，减少无意义的 422 */
-  const canSubmit = title.trim().length > 0 && body.trim().length > 0;
+  /**
+   * 前端先按界面上写明的规则拦一道（10–150 标题 / ≥20 正文 / 1–5 标签），
+   * 减少无意义的 422。后端仍会校验，这里只是提前给提示（审计：原来只判非空）。
+   */
+  const tagList = tags.split(/[,，\s]+/).filter(Boolean);
+  const problems: string[] = [];
+  if (title.trim().length < 10) problems.push('标题至少 10 个字');
+  else if (title.trim().length > 150) problems.push('标题最多 150 个字');
+  if (body.trim().length < 20) problems.push('正文至少 20 个字');
+  if (tagList.length < 1) problems.push('至少填 1 个标签');
+  else if (tagList.length > 5) problems.push('最多 5 个标签');
+  const canSubmit = problems.length === 0;
 
   const submit = async () => {
     try {
@@ -30,11 +41,11 @@ export function AskPage() {
         courseId: courseId ? Number(courseId) : undefined,
         title,
         body,
-        tags: tags.split(/[,，\s]+/).filter(Boolean),
+        tags: tagList,
       });
       navigate(`/questions/${id}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -107,6 +118,9 @@ export function AskPage() {
           你还没有加入任何课程，可以先到 <Link to="/courses">课程页</Link>
           加入；加入后需在上方「所属课程」下拉里选择，问题才会关联课程，否则会发布为公开问题。
         </p>
+      )}
+      {!canSubmit && (title.trim() || body.trim()) && (
+        <p className="muted">还不能发布：{problems.join('；')}</p>
       )}
       <button className="primary" onClick={submit} disabled={!canSubmit}>
         发布问题

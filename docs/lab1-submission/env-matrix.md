@@ -39,7 +39,7 @@ mvn clean test          # 结果决定第 3 节怎么填，红也要截，见 3.
 
 | 成员 | GitHub | OS | JDK | Maven | Node.js | **Git** | Docker | 采集日期 | env 截图 | mvn 测试证据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 房国栋 | `2177023844` | Windows 11（`10.0.26200`） | **21.0.10（JBR-21.0.10+1-1163.110，需先设 `JAVA_HOME`）**；⚠️ 默认 PATH 的 `java` 是 **1.8.0_481** 且 `javac` 未安装（见 [`env-fangguodong.txt`](env/env-fangguodong.txt) §三采 A/B 两段） | 3.9.11 | v24.18.1 / npm 11.16.0 | 2.55.0.windows.3 | **29.9.3**（本机实测，Engine running） | 2026-11-27（JDK 口径复核） | ✅ [`env-fangguodong.png`](env/env-fangguodong.png)（10-29 首采）+ ✅ [`env-fangguodong-docker.png`](env/env-fangguodong-docker.png)（11-18 Docker 二采） | ✅ [`screenshots/mvn-test-fangguodong.png`](screenshots/mvn-test-fangguodong.png)（2026-11-18 全绿）+ 日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log) |
+| 房国栋 | `2177023844` | Windows 11（`10.0.26200`） | **21.0.10（JBR-21.0.10+1-1163.110，需先设 `JAVA_HOME`）**；⚠️ 默认 PATH 的 `java` 是 **1.8.0_481** 且 `javac` 未安装（见 [`env-fangguodong.txt`](env/env-fangguodong.txt) §三采 A/B 两段） | 3.9.11 | v24.18.1 / npm 11.16.0 | 2.55.0.windows.3 | **29.9.3**（本机实测，Engine running） | 2026-11-27（JDK 口径复核） | ✅ [`env-fangguodong.png`](env/env-fangguodong.png)（10-29 首采，JDK 显示 1.8）+ ✅ [`env-fangguodong-docker.png`](env/env-fangguodong-docker.png)（11-18 Docker 二采）+ ✅ [`env-fangguodong-jdk-dual-20261129.png`](env/env-fangguodong-jdk-dual-20261129.png)（11-29 A/B 双路径对比，含脱敏） | ✅ [`screenshots/mvn-test-fangguodong.png`](screenshots/mvn-test-fangguodong.png)（2026-11-18 全绿）+ 日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log) |
 > **CI run 号口径（2026-11-27，审计 P-03/P-04）**：表格里的 run 号与截图右上角的 run 号不一致时，以「run 号 + sha」成对出现的一处为准。
 > 当前可核验的最新一次全量是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
 > 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，
@@ -141,7 +141,7 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 ## 5. E3 关闭条件（逐条打勾才算交付）
 
 - [x] **5/5** 份 `env-<拼音>.png` 齐备（房国栋、魏志国、陈明哲、刘俊琒、青岑）
-- [x] **5/5** 份 `mvn-test-*` 齐备（房国栋/刘俊琒/青岑有本机全绿截图；魏志国 121 条；陈明哲为 CI 全量截图+日志（历史 CI 268 / 合入 P5 后本地 277），属环境例外已记录）
+- [x] **5/5 有 `mvn-test-*` 截图**（≠ 5/5 证据充分）：房国栋 277 单测本机全绿（2026-11-29）、刘俊琒 165 条全绿、青岑仅 `co-qa` 两模块（42+32）、魏志国 121 条、陈明哲为 CI 全量截图+日志（历史 268）。差异与例外见 §6，**不把「有截图」写成「全员达标」**
 - [x] 至少 1 份"已实现模块全绿"证据：房国栋 `screenshots/mvn-test-fangguodong.png`——27 模块 165 用例全绿
 - [x] 本页第 2、3 节表格无空白 ⬜（陈明哲 Docker「未安装」+ 刘俊琒 Docker 例外已在 §6 登记；全栈部署由房国栋机器完成）
 - [x] 版本差异（如有）已写入下方"已知差异"并说明处置

@@ -1,3 +1,13 @@
+> 📌 **当前口径看这里（2026-11-29）**：本文件 §四～§4.6b 里出现的
+> `70.3% / 173 单测`、`70.5% / 174`、`Bugs 3 → 1`、`Quality Gate Failed` 都是**历史批次**，
+> 用于说明「问题发生过、怎么定位的」。**当前结论**是：
+> **Quality Gate PASSED / Bugs 0 / Vulnerabilities 0 / 安全热点 100% 复核 / Coverage 73.8% / 219 单测**，
+> 证据见 [`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md) 与
+> [`screenshots/lab7-sonar-final/`](../screenshots/lab7-sonar-final/)。
+> 全仓单测口径见 [`03-quality.md`](../final/03-quality.md) §3.2（surefire 277 + 集成 4 = 281）。
+>
+> 审计：正文里两套数字并存且没有索引，读者容易把历史当现状——以下为索引，正文保留作过程记录。
+
 # Lab 5 前端工程化 + Lab 7 质量门禁（验收记录）
 
 > 执行人：房国栋（D，2177023844）　日期：2026-11-19

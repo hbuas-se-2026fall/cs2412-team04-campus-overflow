@@ -40,11 +40,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // CSRF 预取失败不阻断启动（真正的写操作会自己再取一次），但留一条可查的痕迹，
+    // 避免「什么都正常、就是一写就 403」这种无从排查的状态。
     api
       .csrf()
-      .catch(() => undefined)
+      .catch((e: unknown) => {
+        console.warn('CSRF 预取失败，写操作时将由 api.request 再尝试', e);
+      })
       .then(refresh);
   }, [refresh]);
+
+  // 全局 401：任意接口返回 401 时统一清登录态（原来只有 refresh 里判定，页面各写一套）
+  useEffect(() => {
+    const onUnauthorized = () => setMe(null);
+    window.addEventListener('co:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('co:unauthorized', onUnauthorized);
+  }, []);
 
   const value = useMemo<AuthState>(
     () => ({

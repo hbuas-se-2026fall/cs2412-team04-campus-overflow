@@ -4,13 +4,16 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { errorMessage } from '../errors';
 import type { Page, QuestionSummary, SearchResult } from '../types';
-
-const PAGE_SIZE = 20;
+import { QuestionMain, QuestionRow } from '../components/QuestionRow';
+import { PAGE_SIZE, clampPage } from '../lib/paging';
 
 export function QuestionListPage() {
   const { me } = useAuth();
   const [data, setData] = useState<Page<QuestionSummary | SearchResult> | null>(null);
   const [tags, setTags] = useState<{ name: string; questionCount: number }[]>([]);
+  // 审计：热门标签失败被静默吞掉，侧栏空白与「没有标签」无法区分
+  const [tagsError, setTagsError] = useState(false);
+  const [tagsReloadKey, setTagsReloadKey] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [activeTag, setActiveTag] = useState<string | undefined>();
   const [sort, setSort] = useState('newest');
@@ -23,14 +26,19 @@ export function QuestionListPage() {
   // 从 URL 读取 courseId：CourseCard 的「查看课程问题」会带 ?courseId=xx 跳转（FE-02）
   const [searchParams] = useSearchParams();
   const courseIdParam = searchParams.get('courseId');
-  const courseId = courseIdParam ? Number(courseIdParam) : undefined;
+  // 审计：?courseId=abc 会变成 courseId=NaN 发给后端，这里只接受正整数
+  const parsedCourse = courseIdParam === null ? Number.NaN : Number(courseIdParam);
+  const courseId = Number.isInteger(parsedCourse) && parsedCourse > 0 ? parsedCourse : undefined;
 
   useEffect(() => {
     api
       .popularTags()
-      .then(setTags)
-      .catch(() => undefined);
-  }, []);
+      .then((list) => {
+        setTags(list);
+        setTagsError(false);
+      })
+      .catch(() => setTagsError(true));
+  }, [tagsReloadKey]);
 
   // 筛选条件变化时回到第 1 页，避免停在越界页码上看到空白
   useEffect(() => {
@@ -64,6 +72,8 @@ export function QuestionListPage() {
   }, [keyword, activeTag, sort, unanswered, page, courseId, reloadKey]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  // 审计：数据变少后停在越界页只看到空列表；收敛到最后一页
+  const boundedPage = data ? clampPage(page, data.total, data.size) : page;
   const busy = loading || (keyword.trim() !== '' && data === null);
 
   return (
@@ -128,33 +138,8 @@ export function QuestionListPage() {
           <ul className="qlist">
             {data.items.map((q) => (
               <li key={q.id}>
-                <div className="stats">
-                  <span>
-                    <b>{q.score}</b> 票
-                  </span>
-                  <span className={q.accepted ? 'accepted' : ''}>
-                    <b>{q.answerCount}</b> 回答
-                    {/* 审计 P-54：手册承诺的「已采纳」此前只有样式没有文字，看不见 */}
-                    {q.accepted && <em className="accepted-tag">已采纳</em>}
-                  </span>
-                  {typeof q.viewCount === 'number' && <span>{q.viewCount} 浏览</span>}
-                </div>
-                <div className="qmain">
-                  <Link className="qtitle" to={`/questions/${q.id}`}>
-                    {q.title}
-                  </Link>
-                  <p className="excerpt">{q.excerpt}</p>
-                  <div className="tagrow">
-                    {q.tags.map((t) => (
-                      <button key={t} className="tag" onClick={() => setActiveTag(t)}>
-                        {t}
-                      </button>
-                    ))}
-                    <span className="muted">
-                      {q.author.displayName} · {new Date(q.createdAt).toLocaleString('zh-CN')}
-                    </span>
-                  </div>
-                </div>
+                <QuestionRow question={q} />
+                <QuestionMain question={q} onTagClick={setActiveTag} />
               </li>
             ))}
           </ul>
@@ -195,13 +180,13 @@ export function QuestionListPage() {
         {/* 分页 */}
         {!busy && !error && data && data.total > data.size && (
           <div className="pager">
-            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            <button disabled={boundedPage <= 1} onClick={() => setPage(Math.max(1, boundedPage - 1))}>
               上一页
             </button>
             <span className="muted">
               第 {data.page} / {totalPages} 页 · 共 {data.total} 条
             </span>
-            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            <button disabled={boundedPage >= totalPages} onClick={() => setPage(boundedPage + 1)}>
               下一页
             </button>
           </div>
@@ -210,15 +195,24 @@ export function QuestionListPage() {
 
       <aside>
         <h3>热门标签</h3>
-        <div className="tagrow">
-          {tags.map((t) => (
-            <button key={t.name} className="tag" onClick={() => setActiveTag(t.name)}>
-              {t.name}
-              <span className="count">{t.questionCount}</span>
+        {tagsError ? (
+          <p className="muted">
+            热门标签加载失败
+            <button className="link" onClick={() => setTagsReloadKey((k) => k + 1)}>
+              重试
             </button>
-          ))}
-          {tags.length === 0 && <p className="muted">暂无标签</p>}
-        </div>
+          </p>
+        ) : (
+          <div className="tagrow">
+            {tags.map((t) => (
+              <button key={t.name} className="tag" onClick={() => setActiveTag(t.name)}>
+                {t.name}
+                <span className="count">{t.questionCount}</span>
+              </button>
+            ))}
+            {tags.length === 0 && <p className="muted">暂无标签</p>}
+          </div>
+        )}
       </aside>
     </div>
   );
