@@ -913,3 +913,12 @@ article h1 {
 .md-preview .hljs-deletion {
   background: #ffeef0;
 }
+
+/* 课程页：教师/管理员的建课入口 */
+.create-course {
+  margin-bottom: 12px;
+}
+/* 详情页：已采纳后「新回答不再被采纳」提示 */
+.answer-form .notice {
+  margin: 0 0 8px;
+}

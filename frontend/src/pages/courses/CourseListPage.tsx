@@ -5,6 +5,7 @@ import { errorMessage } from '../../errors';
 import { useAuth } from '../../auth';
 import type { Course } from '../../types';
 import { CourseCard } from './CourseCard';
+import { CreateCourseForm } from './CreateCourseForm';
 
 /**
  * 课程列表页：所有人（含未登录）都能浏览；登录后点“加入”建立成员关系。
@@ -44,6 +45,9 @@ export function CourseListPage() {
         {me && <Link to="/courses/mine">我的课程 →</Link>}
       </div>
       <p className="muted">选择一门课程加入，之后就能在该课程下提问，问题会出现在同班同学的信息流里。</p>
+
+      {/* 教师/管理员可直接建课（后端 POST /v1/courses 只放行这两种角色） */}
+      {me && (me.role === 'TEACHER' || me.role === 'ADMIN') && <CreateCourseForm onCreated={load} />}
 
       {error && (
         <div>
