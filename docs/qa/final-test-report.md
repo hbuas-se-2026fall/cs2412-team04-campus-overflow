@@ -46,12 +46,12 @@ npm run test:run
 npm run build
 ```
 
-结果：**typecheck 通过，Vitest 19 条通过（`errors.test.ts` 8 + `BountyDialog.test.tsx` 6 + `AdminUsersPage.test.tsx` 5），Vite build 通过**。
+结果：**typecheck 通过，Vitest 21 条通过（errors 8 + BountyDialog 6 + AdminUsersPage 5 + NotificationsPage 2），Vite build 通过**。
 
 ## 三、未覆盖项与已知限制
 
 - `CampusOverflowFlowIT`（Testcontainers MySQL 8 + Redis 7，5 条）已在本地 2026-11-27 跑通；其中新增用例校验 P5 `rep_vote_award`/通知索引随 Flyway 落库，并在真实 MySQL 上并发投两票验证 score=2、qa_vote=2。
 - JaCoCo 覆盖率已在 `a823251` 用 `mvn verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec` 重采；四个 domain 的 `report` 与 `check-domain-coverage` 均执行并通过。根 POM 已统一 agent/report/check 的 exec 路径；详见 [`final/screenshots/coverage/README.md`](../final/screenshots/coverage/README.md) 与 [`logs/mvn-verify-coverage-2026-11-29.md`](logs/mvn-verify-coverage-2026-11-29.md)。
 - **Q-53～Q-71**：19 项（VoteAward 实际入账、READ_COMMITTED、悬赏锁、搜索投影防御等）已在本轮修复，但 Q-53/54/57/59 等仍需真实 MySQL 交错 IT；Q-63 已于 2026-11-27 在本地真实 MySQL 核对（非零账户缺 marker 0 条）。Q-64（排行榜 rebuild 窗口）、Q-65（浏览量故障注入）、Q-66（回答/评论删除通知）、Q-67（角色提升积分，待 PO）、Q-68（对账缺口）、Q-69/70（多实例）、Q-71（Outbox 跨模块）仍是已知限制/未验证项。完整状态见 [`defects.md`](defects.md) 末尾。
-- 前端现有 19 条测试（错误码映射 8 + 悬赏对话框 6 + 管理页 5），通知分页/未读数、权限渲染等关键路径仍缺自动化测试。
+- 前端现有 21 条测试（错误码 8 + 悬赏 6 + 管理页 5 + 通知 2），通知分页/未读数、权限渲染等关键路径仍缺自动化测试。
 - 投票并发、Outbox 乱序、缓存代际等并发场景仍需要真实 MySQL/Redis 集成测试或故障注入验证。

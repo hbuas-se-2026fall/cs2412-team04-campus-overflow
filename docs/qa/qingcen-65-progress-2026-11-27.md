@@ -47,7 +47,7 @@
 演示重置：docs/qa/logs/reset-demo-account-2026-11-27.log（T2001 1000/0，OPEN 悬赏 EXPIRED）
 悬赏复跑：docs/qa/logs/bounty-smoke-2026-11-27.log（1000/0 → 950/50），截图 docs/scrum/s2-bounty-950-50.png；复跑后已重置回 1000/0
 Q-63 核对：docs/qa/logs/q63-initial-points-check-2026-11-27.log（非零账户缺 marker 0 条）
-前端：npm run typecheck ✅ / npm run test:run ✅ 19 条（errors 8 + BountyDialog 6 + AdminUsersPage 5）/ npm run build ✅
+前端：npm run typecheck ✅ / npm run test:run ✅ 21 条（errors 8 + BountyDialog 6 + AdminUsersPage 5 + Notifications 2）/ npm run build ✅
 覆盖率：identity 77.30% / qa 82.57% / reputation 79.53% / discovery 78.49%
 覆盖率复跑：2026-11-29 a823251，mvn verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec → 四域 check 通过；日志 docs/qa/logs/mvn-verify-coverage-2026-11-29.log；provenance docs/qa/logs/mvn-verify-coverage-2026-11-29.md
 限制：最终 HEAD 的 CI/Testcontainers/Sonar 仍待补（H-06）
