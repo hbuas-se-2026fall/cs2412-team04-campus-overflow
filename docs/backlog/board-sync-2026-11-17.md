@@ -80,3 +80,8 @@ curl -s "https://api.github.com/repos/hbuas-se-2026fall/cs2412-team04-campus-ove
 curl -s "https://api.github.com/repos/hbuas-se-2026fall/cs2412-team04-campus-overflow/labels?per_page=100" \
   | python -c "import sys,json; print([l['name'] for l in json.load(sys.stdin) if l['name'].startswith('status:')])"
 ```
+
+## 后续收口（2026-11-29 审计 W-78/W-06）
+
+- **W-78**：上节验证脚本中的 7 个 `status:*` 标签已于 2026-11-29 全部删除（API 204×7），看板状态以 Projects 字段为唯一口径。
+- **W-06**：48 条 PBI 中 28 条无证据评论的问题已处理 16 条（各补 1 条「发布证据自动回溯」评论，列出关联 PR 与交付基线 main v1.0.1/08613ec）；余 12 条（#28/#29/#31/#37/#41/#42/#43/#45/#47/#48/#54/#55）在 GitHub timeline 中无关联 PR——早期工作发生在"强制 Closes #N"规约生效前，需按 PR 列表人工回溯后补评论。

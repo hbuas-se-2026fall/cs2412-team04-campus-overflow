@@ -46,9 +46,9 @@ mvn clean test          # 结果决定第 3 节怎么填，红也要截，见 3.
 | 青岑 | `qing963666` | Microsoft Windows 10.0.26200 | 21.0.10 | 3.9.2 | v26.13.0 / npm 11.20.0 | 2.55.0.windows.5（2026-11-29 文本补采；截图待补） | 29.9.2 | 2026-11-09 | ✅ [`env-qingcen.png`](env/env-qingcen.png) | ✅ [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
 > **CI run 号口径（2026-11-27，审计 P-03/P-04）**：表格里的 run 号与截图右上角的 run 号不一致时，以「run 号 + sha」成对出现的一处为准。
-> 当前代码基线为 develop `a823251`（PR #254～#257）；**该 HEAD 的 GitHub Actions run 本地未记录**。最近可核验的全量 run 是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
-> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，当时汇总 **277 单测 + 4 集成 = 281**、前端 6 条。
-> 本地在 `a823251` 实跑为 **282 单测 + 7 集成 = 289**、前端 **21** 条；两套数字必须按 commit/run 分开引用。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
+> 当前可核验的全量（2026-11-29 W-104 更新）：main 的 `v1.0.1` 发布线（main HEAD `93163a1`，tag 为 `08613ec`）CI 绿（run [`46213510675`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/46213510675)，含后端五阶段/集成测试/前端/镜像）；此前一次是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
+> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，当时汇总 **277 单测 + 4 集成 = 281**、前端组件测试 6 条。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
+> 本地审计分支在 `a823251` + 本轮修复后实跑为 **282 单测 + 7 集成 = 289**、前端 **21** 条；两套数字必须按 commit/run 分开引用，不能把本地审计树写成 main tag 的 CI 结果。
 
 > **JDK 口径（2026-11-27 复核，审计 P-01）**：房国栋机器默认 PATH 上的 `java` 是 1.8.0_481、`javac` 未安装，
 > 因此直接跑 `collect-env.ps1` 会得到 `[FAIL] JDK 21`，与 `env-fangguodong.png`（10-29 首采）显示一致。
@@ -153,6 +153,8 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 > 原始日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log)。
 > 截图由该真实日志渲染，任何人重跑 `cd backend && mvn -B clean test` 可复现。
 > E3 剩余缺口：**仅剩 Docker 一列**——陈明哲「未安装」、刘俊琒标记为例外（见 §6），其余五列（OS/JDK/Maven/Node/截图/测试证据）已 5/5 齐备。
+>
+> **W-65 口径定义（2026-11-29）**：「5/5」指 OS/JDK/Maven/Node/env 截图五列人手一份齐备；Docker 列两人例外已如实标注（陈明哲未装、全栈 compose 由房国栋机器验证；Git 青岑未采集）。测试数字按时间线为各自快照：Lab1=165、S2 期 268、S4 收口后 281+5=286（最终口径见 `final/03-quality.md`）。
 
 > Docker 状态（2026-11-18）：房国栋本机已装 Docker Desktop 29.9.3（WSL2 后端），`docker info` 正常。
 > **干净环境部署验证已完成**：`docker compose up -d mysql redis` 两容器 `healthy`，后端启动 

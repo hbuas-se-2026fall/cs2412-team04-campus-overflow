@@ -10,7 +10,7 @@
 | --- | --- |
 | 搜索投影 | `SearchIndexProjector` 10 个方法：QuestionPosted/Edited、AnswerSubmitted、ContentDeleted、AnswerAccepted、VoteCast(QUESTION)、BountyOpened/Awarded/Closed；`ProcessedEventStore` 幂等（PR #120） |
 | 搜索/推荐 | `SearchQuery.terms`、`RelatedQuestionPolicy`、`DiscoveryQueryService.search/related`（PR #117） |
-| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；RC 时 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126）；当前 9 + 3 条 |
+| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；通知测试 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126；S3 当时快照，现口径 ProjectorTest 9 条，2026-11-29 W-91 注） |
 | CI | `SPRINT_MODULES` 纳入 `co-discovery-domain` / `co-discovery-application`（PR #126） |
 | HTTP 冒烟 | `http/discovery.http`：中文搜索、筛选、相关问题、通知列表/未读/已读 |
 
