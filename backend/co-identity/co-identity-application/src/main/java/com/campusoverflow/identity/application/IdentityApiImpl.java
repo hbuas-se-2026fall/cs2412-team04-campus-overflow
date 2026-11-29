@@ -71,6 +71,13 @@ public class IdentityApiImpl implements IdentityApi {
             // 替他人采纳或认证）。公开问题仅：作者本人（由各聚合的 author 分支放行）或 ADMIN。
             return false;
         }
+        // 课程管理者必须同时持有全局 Elevated 角色：管理员改角色只改 id_user.role 并撤会话，
+        // 课程成员表（id_course_member）的历史 TEACHER/TA 行不会随之清理——若仅凭成员行判定，
+        // 被降级的教师重新登录后仍命中课程 TEACHER 角色越权管理（越权修复，2026-11-29）。
+        // 全局 STUDENT（含被降级者）一律不可管理；课程 TA 任命仅对全局 TA/TEACHER 生效。
+        if (role != Role.TEACHER && role != Role.TA) {
+            return false;
+        }
         return courses.findMember(courseId, userId).map(m -> m.role().canManage()).orElse(false);
     }
 

@@ -39,17 +39,16 @@ mvn clean test          # 结果决定第 3 节怎么填，红也要截，见 3.
 
 | 成员 | GitHub | OS | JDK | Maven | Node.js | **Git** | Docker | 采集日期 | env 截图 | mvn 测试证据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 房国栋 | `2177023844` | Windows 11（`10.0.26200`） | **21.0.10（JBR-21.0.10+1-1163.110，需先设 `JAVA_HOME`）**；⚠️ 默认 PATH 的 `java` 是 **1.8.0_481** 且 `javac` 未安装（见 [`env-fangguodong.txt`](env/env-fangguodong.txt) §三采 A/B 两段） | 3.9.11 | v24.18.1 / npm 11.16.0 | 2.55.0.windows.3 | **29.9.3**（本机实测，Engine running） | 2026-11-27（JDK 口径复核） | ✅ [`env-fangguodong.png`](env/env-fangguodong.png)（10-29 首采）+ ✅ [`env-fangguodong-docker.png`](env/env-fangguodong-docker.png)（11-18 Docker 二采） | ✅ [`screenshots/mvn-test-fangguodong.png`](screenshots/mvn-test-fangguodong.png)（2026-11-18 全绿）+ 日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log) |
+| 房国栋 | `2177023844` | Windows 11（`10.0.26200`） | **21.0.10（JBR-21.0.10+1-1163.110，需先设 `JAVA_HOME`）**；⚠️ 默认 PATH 的 `java` 是 **1.8.0_481** 且 `javac` 未安装（见 [`env-fangguodong.txt`](env/env-fangguodong.txt) §三采 A/B 两段） | 3.9.11 | v24.18.1 / npm 11.16.0 | 2.55.0.windows.3 | **29.9.3**（本机实测，Engine running） | 2026-11-27（JDK 口径复核） | ✅ [`env-fangguodong.png`](env/env-fangguodong.png)（10-29 首采，JDK 显示 1.8）+ ✅ [`env-fangguodong-docker.png`](env/env-fangguodong-docker.png)（11-18 Docker 二采）+ ✅ [`env-fangguodong-jdk-dual-20261129.png`](env/env-fangguodong-jdk-dual-20261129.png)（11-29 A/B 双路径对比，含脱敏） | ✅ [`screenshots/mvn-test-fangguodong.png`](screenshots/mvn-test-fangguodong.png)（2026-11-18 全绿）+ 日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log) |
 | 魏志国 | `2123345397-star` | Windows 11（`10.0.26200`）Git Bash（MINGW64） | ⚠️ 25.0.2（达标线 21；本机为更高版本，CI 固定 JDK 21） | 3.9.13 | v24.21.0 / npm 11.19.0 | 2.55.0.windows.5 | 29.9.2（Engine running） | 2026-11-16 | ✅ [`env-weizhiguo.png`](env/env-weizhiguo.png) | ✅ [`logs/mvn-test-weizhiguo.log`](logs/mvn-test-weizhiguo.log) + [`screenshots/mvn-test-weizhiguo.png`](screenshots/mvn-test-weizhiguo.png) |
 | 陈明哲 | `cmz666-BOT` | Windows 11（`10.0.26200`） | 21.0.10 | 3.9.9 | v24.21.0 / npm 11.19.0 | 2.56.0.windows.2 | ⬜ 未安装（见 §6；全栈 compose 由房国栋机器验证） | 2026-11-16 | ✅ [`env-chenmingzhe.png`](env/env-chenmingzhe.png) | ✅ [`mvn-test-chenmingzhe.png`](screenshots/mvn-test-chenmingzhe.png)（历史 CI run 45742927110 / `62332d2`：264 单测 + FlowIT 4 = **268**；`P5` 修复分支本地 277 单测 / 总口径 281，已在 PR #253 的 CI run [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）上跑通全量；204 为更早批次）+ [`logs/mvn-test-chenmingzhe.log`](logs/mvn-test-chenmingzhe.log) |
 | 刘俊琒 | `Liujunfeng520` | Microsoft Windows 10.0.19045 | 21.0.11（java/javac 同版本） | 3.9.11 | v24.20.0 / npm 11.19.0 | 2.56.0.windows.2 | ⬜ 未安装（见 §6） | 2026-11-17 | ✅ [`env-liujunfeng.png`](env/env-liujunfeng.png) | ✅ [`mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png) + [`logs/mvn-test-liujunfeng.log`](logs/mvn-test-liujunfeng.log) |
-| 青岑 | `qing963666` | Microsoft Windows 10.0.26200 | 21.0.10 | 3.9.2 | v26.13.0 / npm 11.20.0 | —（未采集） | 29.9.2 | 2026-11-09 | ✅ [`env-qingcen.png`](env/env-qingcen.png) | ✅ [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
+| 青岑 | `qing963666` | Microsoft Windows 10.0.26200 | 21.0.10 | 3.9.2 | v26.13.0 / npm 11.20.0 | 2.55.0.windows.5（2026-11-29 文本补采；截图待补） | 29.9.2 | 2026-11-09 | ✅ [`env-qingcen.png`](env/env-qingcen.png) | ✅ [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
 > **CI run 号口径（2026-11-27，审计 P-03/P-04）**：表格里的 run 号与截图右上角的 run 号不一致时，以「run 号 + sha」成对出现的一处为准。
-> 当前可核验的全量（2026-11-28 更新）：develop `4254616`（PR #254 合并后）CI 绿；此前一次是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
-> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，
-> 汇总 **277 单测 + 4 集成 = 281**，前端组件测试 6 条。历史 run `45742927110`（`62332d2`）对应 268，
-> 仅作旧批次对照，不再作为验收口径。
+> 当前可核验的全量（2026-11-29 W-104 更新）：main 的 `v1.0.1` 发布线（main HEAD `93163a1`，tag 为 `08613ec`）CI 绿（run [`46213510675`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/46213510675)，含后端五阶段/集成测试/前端/镜像）；此前一次是 PR #253 的 [`45966108449`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/45966108449)（sha `432c76c1`）：
+> 后端构建与验证 ✅、集成测试 ✅（Testcontainers）、前端构建 ✅、部署配置校验 ✅，当时汇总 **277 单测 + 4 集成 = 281**、前端组件测试 6 条。历史 run `45742927110`（`62332d2`）对应 268，仅作旧批次对照。
+> 本地审计分支在 `a823251` + 本轮修复后实跑为 **282 单测 + 7 集成 = 289**、前端 **21** 条；两套数字必须按 commit/run 分开引用，不能把本地审计树写成 main tag 的 CI 结果。
 
 > **JDK 口径（2026-11-27 复核，审计 P-01）**：房国栋机器默认 PATH 上的 `java` 是 1.8.0_481、`javac` 未安装，
 > 因此直接跑 `collect-env.ps1` 会得到 `[FAIL] JDK 21`，与 `env-fangguodong.png`（10-29 首采）显示一致。
@@ -120,7 +119,7 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 | 刘俊琒 | ✅ 全绿（S4 收口后） | 无 | ✅ 27 个模块、165 个用例全绿 | [`logs/mvn-test-liujunfeng.log`](logs/mvn-test-liujunfeng.log) + [`screenshots/mvn-test-liujunfeng.png`](screenshots/mvn-test-liujunfeng.png) |
 | 青岑 | ✅ QA 两模块绿（交付时 42+32） | 无 | ✅ 交付时 `co-qa-domain` 42、`co-qa-application` 32；2026-11-27 当前为 44、56 | [`screenshots/mvn-test-qingcen.png`](screenshots/mvn-test-qingcen.png) |
 
-> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现，全仓 2026-11-27 为 281 单测 + 5 FlowIT，见 [`final-test-report.md`](../qa/final-test-report.md)。保留历史失败口径仅用于说明当时的红/绿证据。
+> 上表是 **Lab1 交付时快照**，不是当前状态：`TODO(S2)`/`TODO(S3)` 桩已实现；当前 `a823251` 本地为 282 单测 + 7 FlowIT、前端 21 条，见 [`final-test-report.md`](../qa/final-test-report.md)，最终 HEAD 的 CI run 仍待补。保留历史失败口径仅用于说明当时的红/绿证据。
 
 ---
 
@@ -143,7 +142,7 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 ## 5. E3 关闭条件（逐条打勾才算交付）
 
 - [x] **5/5** 份 `env-<拼音>.png` 齐备（房国栋、魏志国、陈明哲、刘俊琒、青岑）
-- [x] **5/5** 份 `mvn-test-*` 齐备（房国栋/刘俊琒/青岑有本机全绿截图；魏志国 121 条；陈明哲为 CI 全量截图+日志（历史 CI 268 / 合入 P5 后本地 277），属环境例外已记录）
+- [x] **5/5 有 `mvn-test-*` 截图**（≠ 5/5 证据充分）：房国栋 277 单测本机全绿（2026-11-29）、刘俊琒 165 条全绿、青岑仅 `co-qa` 两模块（42+32）、魏志国 121 条、陈明哲为 CI 全量截图+日志（历史 268）。差异与例外见 §6，**不把「有截图」写成「全员达标」**
 - [x] 至少 1 份"已实现模块全绿"证据：房国栋 `screenshots/mvn-test-fangguodong.png`——27 模块 165 用例全绿
 - [x] 本页第 2、3 节表格无空白 ⬜（陈明哲 Docker「未安装」+ 刘俊琒 Docker 例外已在 §6 登记；全栈部署由房国栋机器完成）
 - [x] 版本差异（如有）已写入下方"已知差异"并说明处置
@@ -154,6 +153,8 @@ mvn -pl co-shared-kernel test                        # 单独跑，应全绿
 > 原始日志 [`logs/mvn-test-fangguodong-20261118.log`](logs/mvn-test-fangguodong-20261118.log)。
 > 截图由该真实日志渲染，任何人重跑 `cd backend && mvn -B clean test` 可复现。
 > E3 剩余缺口：**仅剩 Docker 一列**——陈明哲「未安装」、刘俊琒标记为例外（见 §6），其余五列（OS/JDK/Maven/Node/截图/测试证据）已 5/5 齐备。
+>
+> **W-65 口径定义（2026-11-29）**：「5/5」指 OS/JDK/Maven/Node/env 截图五列人手一份齐备；Docker 列两人例外已如实标注（陈明哲未装、全栈 compose 由房国栋机器验证；Git 青岑未采集）。测试数字按时间线为各自快照：Lab1=165、S2 期 268、S4 收口后 281+5=286（最终口径见 `final/03-quality.md`）。
 
 > Docker 状态（2026-11-18）：房国栋本机已装 Docker Desktop 29.9.3（WSL2 后端），`docker info` 正常。
 > **干净环境部署验证已完成**：`docker compose up -d mysql redis` 两容器 `healthy`，后端启动 

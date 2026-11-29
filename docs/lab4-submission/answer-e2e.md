@@ -53,7 +53,7 @@ select id, question_id, author_id, score from campus_overflow.qa_answer;
 5. 答案未删除（否则 422 QA-1011）
 6. 通过后 `acceptedAnswerId = answer.id()`
 
-对应测试：`QuestionTest.Accepting` 5 条、`AnswerAndVoteServiceTest` 4/4 全绿。
+对应测试：`QuestionTest.Accepting` 5 条、`AnswerAndVoteServiceTest` 4/4 全绿（**W-99 注 2026-11-29**：这是 Lab4 时点快照；当前 `a823251` 口径为 QuestionTest.Accepting 6 条、AnswerAndVoteServiceTest 9/9、co-qa-application 56 条，见 `docs/qa/final-test-report.md`）。
 
 ## 六、QuestionRef 字段确认（与 A 刘俊琒）
 
@@ -69,7 +69,7 @@ boolean questionOpen = !question.deleted() && question.acceptedAnswerId() == nul
 
 | # | DoD 条目 | 证据 | 状态 |
 | --- | --- | --- | --- |
-| 1 | 编译 + 单元测试全绿 | #89 合并；`AnswerAndVoteServiceTest` 4/4、co-qa-application 9/9 | ✅ |
+| 1 | 编译 + 单元测试全绿 | #89 合并；交付快照 `AnswerAndVoteServiceTest` 4/4、co-qa-application 9/9（当前 9/9、56） | ✅ |
 | 2 | 至少 1 名成员 Approve | #89 经评审合并 | ✅ |
 | 3 | 验收标准逐条通过 | 本文第二节接口结果 + 第三节 SQL；无 P0/P1 | ✅ |
 | 4 | 文档同步 | 本文 + PR #97 的 JDBC 配置修复 | ✅ |

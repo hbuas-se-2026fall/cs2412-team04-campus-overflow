@@ -181,3 +181,5 @@ curl "http://localhost/api/v1/questions?page=1&size=2"   # 问题列表 JSON
 
 > 修订（2026-11-25，审计 F-09）：生产 compose 不再把后端 8080 暴露到 host，健康检查改走
 > `http://localhost/actuator/health`；本地开发请用 `deploy/docker-compose.dev.yml`。
+
+> **W-111 注（2026-11-29）**：本报告复现命令为 2026-11-17 历史口径——当前生产 compose 密钥全必填，需 `--env-file deploy/.env` 前缀；8080 host 端口映射已被安全加固**移除**（流量必须经 Nginx，同源访问；诊断改用 `docker compose ... exec backend wget -qO- http://localhost:8080/actuator/health`）。重放请按当前 README §部署命令。

@@ -38,7 +38,7 @@
 - 按方案 A 修改：`^[\\w.+-]+@[\\w.-]+$`，去掉所有重复分组；
 - `User.checkEmail` 补域名校验：不含 `..`、不以 `.` 开头/结尾、必须含 `.`；
 - `UserTest` 增加长 local part 与畸形域名用例。
-- ✅ **已复扫确认归零（2026-11-25）**：在 `3750111` 基线上 Quality Gate **PASSED**，Bugs 0 / Vulnerabilities 0 / Coverage 73.8% / 219 单测。该基线不是当前 HEAD；当前 develop HEAD（4254616）为 281 单测，需在最终提交上重扫。证据：[`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md)。
+- ✅ **已复扫确认归零（2026-11-25）**：在 `3750111` 基线上 Quality Gate **PASSED**，Bugs 0 / Vulnerabilities 0 / Coverage 73.8% / 219 单测。该基线不是当前 HEAD；交付标签 v1.0.1（08613ec）为 281 单测，需在最终提交上重扫（W-106 锚定改写）。证据：[`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md)。
 
 ### DOC-01 / DOC-02
 
@@ -102,7 +102,7 @@
 
 | 范围 | 命令 | 结果 |
 | --- | --- | --- |
-| identity 三模块 | `mvn -o -pl co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces -am test -Djacoco.skip=true` | 当时基线 BUILD SUCCESS（domain 10、application 3）；当前 HEAD 为 domain 13、application 8 |
+| identity 三模块 | `mvn -o -pl co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces -am test -Djacoco.skip=true` | 当时基线 BUILD SUCCESS（domain 10、application 3）；当前 a823251 为 domain 13、application 12 |
 | qa + reputation 基础设施 | `mvn -o -pl co-qa/co-qa-infrastructure,co-reputation/co-reputation-infrastructure -am test -Djacoco.skip=true` | BUILD SUCCESS |
 | bootstrap 主代码 | `mvn -o -pl co-bootstrap -am compile` | BUILD SUCCESS |
 | 集成测试（含新增大小写/禁用用例） | CI `后端构建与验证` | 待 CI |

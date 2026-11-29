@@ -29,7 +29,7 @@
 | 魏志国 | 确认 PB-20～PB-30 验收口径 | Reputation 规则与账本联调 | 无 |
 | 陈明哲 | S2 门禁与 CI 检查 | 修复 CI 配置，核对必需检查 | GitHub Actions 额度报错 |
 | 刘俊琒 | ReputationAccount / BadgePolicy 实现 | 合并 reputation-core，补测试 | 无 |
-| 青岑 | Bounty 聚合与 BountyService 实现，领域 3/3、服务 7/7 通过 | 提交 Bounty PR #92 | CI 被根目录 `ci.yaml` 阻塞 |
+| 青岑 | Bounty 聚合与 BountyService 实现，领域 3/3、服务 7/7 通过（S2 当时快照；当前领域 20、服务 28） | 提交 Bounty PR #92 | CI 被根目录 `ci.yaml` 阻塞 |
 | 房国栋 | 悬赏对话框接口字段梳理 | 等待后端 DTO 后联调 | 字段未最终确定 |
 
 **站会后动作**：青岑提交 PR #92；刘俊琒的 Reputation 核心经 PR #91 合入 develop；陈明哲确认 CI 失败根因是 develop 基线的 `.github/workflows/ci.yaml` 在根目录执行 `mvn clean test`。
@@ -66,7 +66,7 @@
 | 到期与结算顺序 | 新增 `settledBountyIsNotReturnedByExpireDue`、`expiredBountyCannotBeSettledAgain` |
 | 悬赏脚本 | 新增 `http/bounty.http`（学生发问题 → 教师 50 分 / 7 天 → 查 950/50） |
 | 悬赏执行证据 | `scripts/bounty-smoke.ps1` 实测：教师 1000/0 → 950/50，悬赏 OPEN / 50 分，日志见 `docs/scrum/sprint-2-bounty.log`；2026-11-27 用重置脚本重跑，日志 [`docs/qa/logs/bounty-smoke-2026-11-27.log`](../qa/logs/bounty-smoke-2026-11-27.log)，声誉页截图 [`s2-bounty-950-50.png`](s2-bounty-950-50.png)（可用 950 / 冻结 50） |
-| 测试结果 | `co-reputation-domain` 20 条、`co-reputation-application` 23 条，全部通过 |
+| 测试结果 | S2 当时快照：`co-reputation-domain` 20 条、`co-reputation-application` 23 条通过；当前 a823251 为 20 / 72 条 |
 
 ### 2026-11-16（悬赏 950/50 演示）
 
@@ -235,3 +235,7 @@ PO 最终验收合并到 2026-11-25 的 v1.0 范围复核。
 
 **缺口与改进**：S2 与 S1 时间重叠（S2 11-09 开始，S1 11-13 才结束），导致 S2 启动时 S1 的“采纳”仍未收口；
 后续 Sprint 应在计划会明确依赖的前置 Sprint 收口条件，并把 Review 排进时间盒，而不是用彩排替代。
+
+> **【2026-11-29 审计 W-29/W-30 补记】**
+> 1. **时间盒口径**：v0.3.0 于 11-16 提前发布（S1/S2 重叠挤压、功能已过验收场景），11-17～11-20 仅剩收尾未逐日记录，属提前收口而非时间盒内完整执行（W-30）。
+> 2. **9.1 七维度 PO 验收表（代拟，结论待 PO 本人签认）**：①可运行软件 ✅（悬赏 950/50、采纳 +15、对账 []，见 §九彩排与 QA 日志）；②提交历史 ✅（署名规范，PR #100/#102/#114）；③贡献者 ✅（identity-audit 5/5）；④PR 与评审 ✅（非作者 Approve）；⑤Issue ✅（#44~#58 挂接）；⑥分支 ✅（保护生效）；⑦CI/Scrum 工件 ⚠️（正式 Review/Retro 未开，见 §十）。**签认栏：魏志国 ______ 日期 ______**

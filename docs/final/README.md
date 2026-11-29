@@ -31,12 +31,12 @@
 - 发布记录：[`v1.0.1`](../release/v1.0.1.md)、[`v1.0.0`](../release/v1.0.0.md)、[`v0.3.0`](../release/v0.3.0.md)
 - v1.0.0 Release Notes：[`docs/release/v1.0.0.md`](../release/v1.0.0.md)（**已发布**：[Release v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)，tag → `10925c7`）
 - v1.0.0 发布验证：[`docs/reports/release-v1.0.0-verification.md`](../reports/release-v1.0.0-verification.md)
-- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（已发布 v1.0.0；未完成：T4-08 两次彩排、v1.0.1 发布，SM 陈明哲）
+- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（v1.0.0 已发布；v1.0.1 已发布 tag `08613ec`；未完成：T4-08 两次彩排、tag 与 main HEAD `93163a1` 的差异说明，SM 陈明哲）
 - 禁用账号验证：[`docs/reports/s4-disable-account.md`](../reports/s4-disable-account.md)（接口 + 测试 + 截图）
 
 ## 交付检查（对应指导书 9.4）
 
-> 口径说明：`v1.0.0`/`v1.0.1` tag 内的 `docs/final` 是各自发布时快照；本页 ✅ 指 **main 最新（v1.0.2 终检提交）**。v1.0.1 已发布但未包含 #257 终检文档；v1.0.2 补发这些文档并作为最终答辩口径。
+> 口径说明：`v1.0.0`/`v1.0.1` tag 内的 `docs/final` 是各自发布时快照；本页 ✅ 指 **main 最新（v1.0.3 终检提交）**。v1.0.1 已发布但未包含 #257 终检文档；v1.0.2 补发终检文档；v1.0.3 同步 #271/#267 代码与文档，作为最终答辩口径。
 
 
 - [x] main 上的 `v1.0.0` 与完整提交历史（tag `v1.0.0` → `10925c7`）

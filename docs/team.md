@@ -11,7 +11,7 @@
 | 陈明哲 | SM（Scrum Master） | @cmz666-BOT | 文档与协作规范、看板、CODEOWNERS、会议组织 |
 | 刘俊琒 | SM（Scrum Master） | @Liujunfeng520 | 分支策略、CI/CD 质量门禁、部署、障碍清除 |
 | 青岑 | Developer / QA | @qing963666 | 前端与后端开发、测试计划与回归 |
-| 房国栋 | Developer | @2177023844 | 后端业务模块开发与单元测试 |
+| 房国栋 | Developer（S3 任 Scrum Master） | @2177023844 | 前端页面与体验（T4-03/05）、通知中心前端、Grafana 面板与部署取证。原「后端业务模块开发与单元测试」为 S0 初稿表述、与实际主责不符——W-45 更正 |
 
 ## 二、协作方式
 

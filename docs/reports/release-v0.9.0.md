@@ -10,13 +10,13 @@
 | --- | --- |
 | 搜索投影 | `SearchIndexProjector` 10 个方法：QuestionPosted/Edited、AnswerSubmitted、ContentDeleted、AnswerAccepted、VoteCast(QUESTION)、BountyOpened/Awarded/Closed；`ProcessedEventStore` 幂等（PR #120） |
 | 搜索/推荐 | `SearchQuery.terms`、`RelatedQuestionPolicy`、`DiscoveryQueryService.search/related`（PR #117） |
-| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；通知测试 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126） |
+| 通知中心 | `MentionParser`、`NotificationProjector`、`NotificationService`；通知测试 `NotificationProjectorTest` 5 条 + `NotificationServiceTest` 3 条（PR #126；S3 当时快照，现口径 ProjectorTest 9 条，2026-11-29 W-91 注） |
 | CI | `SPRINT_MODULES` 纳入 `co-discovery-domain` / `co-discovery-application`（PR #126） |
 | HTTP 冒烟 | `http/discovery.http`：中文搜索、筛选、相关问题、通知列表/未读/已读 |
 
 ## 二、验证
 
-- `co-discovery-application` 全模块 **14/14** 通过（含 `DiscoveryQueryServiceTest` 3、`SearchIndexProjectorTest` 3、`NotificationProjectorTest` 5、`NotificationServiceTest` 3）
+- `co-discovery-application` 全模块 **14/14** 通过（RC 快照；含 `DiscoveryQueryServiceTest` 3、`SearchIndexProjectorTest` 3、`NotificationProjectorTest` 5、`NotificationServiceTest` 3；当前 a823251 为 29 条）
 - `co-discovery-domain` **6/6** 通过
 - 搜索冒烟证据：`docs/scrum/sprint-3-search.md` 与 `sprint-3-search-*.png`
 - CI discovery 覆盖率门禁（`domain.coverage.minimum=0.70`）由 PR #126 的 Actions 结果确认

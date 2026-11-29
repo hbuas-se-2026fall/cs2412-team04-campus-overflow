@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api';
+import { errorMessage } from '../../errors';
 import { useAuth } from '../../auth';
 import type { Course } from '../../types';
 import { CourseCard } from './CourseCard';
@@ -20,7 +21,7 @@ export function CourseListPage() {
     api
       .courses()
       .then(setCourses)
-      .catch((e: Error) => setError(e.message));
+      .catch((e: unknown) => setError(errorMessage(e)));
   }, []);
 
   useEffect(() => {

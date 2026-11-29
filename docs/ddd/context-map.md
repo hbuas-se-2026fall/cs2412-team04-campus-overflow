@@ -1,6 +1,6 @@
 # CampusOverflow 上下文映射（Context Map）
 
-> 负责人：青岑（Dev-1）
+> 负责人：青岑（Developer C / QA）
 > 依据：《实验指导书 V3》第 3.2 节
 > 口径：4 个限界上下文；事件目录以 [`events.md`](events.md) 的 14 个实际事件为准。
 

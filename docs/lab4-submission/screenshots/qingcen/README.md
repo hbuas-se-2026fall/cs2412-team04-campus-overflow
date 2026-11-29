@@ -28,13 +28,13 @@ POST /api/v1/comments         -> 201  {"id":10}
 
 | 任务 | 实现 / 测试 | 结果 |
 | --- | --- | --- |
-| 同一用户并发投两次 | `QingcenVoteCommentServiceTest.concurrentVotesKeepSingleRecord`：用屏障让两个线程都先读到“无票”，再同时插入；仓储模拟数据库唯一键 `uk_vote` | 只保留 1 条记录，1 次成功、1 次唯一键冲突，分数只加 1 |
+| 同一用户并发投两次 | `QingcenVoteCommentServiceTest.uniqueKeyStillProtectsIfQuestionLockIsBypassed`：用屏障让两个线程都先读到“无票”，再同时插入；仓储模拟数据库唯一键 `uk_vote` | 只保留 1 条记录，1 次成功、1 次唯一键冲突，分数只加 1；生产路径另由问题行锁串行化，真实 MySQL 交错仍待补 |
 | 父评论删除级联 | `CommentService.delete` + `DELETE /api/v1/comments/{id}`；`deletingTopLevelCommentCascadesReplies`、`deletingReplyLeavesParentIntact`、`onlyAuthorOrAdminCanDeleteComment` | 删除顶层评论时连带删除回复；只删回复不误删父级；非作者/非管理员返回 403 |
 
 测试命令与结果：
 
 ```text
-mvn -pl co-qa/co-qa-domain,co-qa/co-qa-application test
+mvn -pl co-qa/co-qa-domain,co-qa/co-qa-application -am test
 co-qa-domain:      42 tests, 0 failures          # 交付时快照
 co-qa-application: 32 tests, 0 failures          # 交付时快照；QingcenVoteCommentServiceTest 9 条
 # 2026-11-27 当前：44 / 56，QingcenVoteCommentServiceTest 11 条

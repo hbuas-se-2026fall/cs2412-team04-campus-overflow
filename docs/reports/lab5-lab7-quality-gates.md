@@ -1,3 +1,13 @@
+> 📌 **当前口径看这里（2026-11-29）**：本文件 §四～§4.6b 里出现的
+> `70.3% / 173 单测`、`70.5% / 174`、`Bugs 3 → 1`、`Quality Gate Failed` 都是**历史批次**，
+> 用于说明「问题发生过、怎么定位的」。**当前结论**是：
+> **Quality Gate PASSED / Bugs 0 / Vulnerabilities 0 / 安全热点 100% 复核 / Coverage 73.8% / 219 单测**，
+> 证据见 [`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md) 与
+> [`screenshots/lab7-sonar-final/`](../screenshots/lab7-sonar-final/)。
+> 全仓单测口径见 [`03-quality.md`](../final/03-quality.md) §3.2（surefire 277 + 集成 4 = 281）。
+>
+> 审计：正文里两套数字并存且没有索引，读者容易把历史当现状——以下为索引，正文保留作过程记录。
+
 # Lab 5 前端工程化 + Lab 7 质量门禁（验收记录）
 
 > 执行人：房国栋（D，2177023844）　日期：2026-11-19
@@ -181,7 +191,7 @@ mvn -B sonar:sonar \
 | Lab 7 · JaCoCo 报告与 70% 门禁 | ✅ 既有 | 4 个 domain 模块的 `check-domain-coverage` |
 | Lab 7 · 同行评审清单 | ✅ 已入库 | [`docs/team/peer-review-checklist.md`](../team/peer-review-checklist.md) |
 | Lab 7 · SonarQube 配置与 CI 接入 | ✅ 已配置（凭 token 启用） | `sonar-project.properties`、`backend/pom.xml`、`ci.yml` 阶段 6 |
-| Lab 7 · 真实 Dashboard 截图 + Quality Gate 跑通 | ✅ **PASSED**（2026-11-25 最终代码复扫） | `docs/screenshots/lab7-sonar/`（修复前）+ [`lab7-sonar-rescan/`](../screenshots/lab7-sonar-rescan/)（中间轮）+ [`lab7-sonar-final/`](../screenshots/lab7-sonar-final/)（最终） |
+| Lab 7 · 真实 Dashboard 截图 + Quality Gate 跑通 | ⚠️ **baseline PASSED**（2026-11-25 对 `3750111`；最终 HEAD `a823251` 待复扫） | `docs/screenshots/lab7-sonar/`（修复前）+ [`lab7-sonar-rescan/`](../screenshots/lab7-sonar-rescan/)（中间轮）+ [`lab7-sonar-final/`](../screenshots/lab7-sonar-final/)（baseline 复扫） |
 | Lab 7 · SonarQube 重扫截图 | ✅ **已终态（2026-11-25）** | 五张见 [`screenshots/lab7-sonar-final/`](../screenshots/lab7-sonar-final/)；结果见 [`lab7-sonar-final-rescan.md`](lab7-sonar-final-rescan.md)：Bugs 0 / Vulnerabilities 0 / Coverage 73.8% / 219 单测 |
 
 ---
