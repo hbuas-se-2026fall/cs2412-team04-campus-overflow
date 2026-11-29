@@ -102,7 +102,7 @@
 
 | 范围 | 命令 | 结果 |
 | --- | --- | --- |
-| identity 三模块 | `mvn -o -pl co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces -am test -Djacoco.skip=true` | 当时基线 BUILD SUCCESS（domain 10、application 3）；当前 HEAD 为 domain 13、application 8 |
+| identity 三模块 | `mvn -o -pl co-identity/co-identity-domain,co-identity/co-identity-application,co-identity/co-identity-interfaces -am test -Djacoco.skip=true` | 当时基线 BUILD SUCCESS（domain 10、application 3）；当前 a823251 为 domain 13、application 12 |
 | qa + reputation 基础设施 | `mvn -o -pl co-qa/co-qa-infrastructure,co-reputation/co-reputation-infrastructure -am test -Djacoco.skip=true` | BUILD SUCCESS |
 | bootstrap 主代码 | `mvn -o -pl co-bootstrap -am compile` | BUILD SUCCESS |
 | 集成测试（含新增大小写/禁用用例） | CI `后端构建与验证` | 待 CI |

@@ -1,6 +1,6 @@
 # 角色与外部系统
 
-> 负责人：青岑（Dev-1）
+> 负责人：青岑（Developer C / QA）
 > 口径：与当前代码 `Role` 枚举、课程成员角色和 Spring Security 配置一致。
 
 ## 一、角色

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
+import { errorMessage } from '../errors';
 import type { Bounty } from '../types';
 
 /**
@@ -235,9 +236,8 @@ function describe(e: unknown): string {
       case 'REP-3001':
         return '只有课程管理者（教师/助教/管理员）可以发起悬赏';
       case 'QA-3001':
-        return '只有课程教师/助教可以发起悬赏';
       case 'QA-1020':
-        return '该问题已关闭，无法发起悬赏';
+        return errorMessage(e);
       default:
         if (e.status === 403) return '你没有权限发起悬赏';
         if (e.status === 404) return '问题不存在或已被删除';

@@ -15,7 +15,7 @@
 | 测试计划/缺陷台账 | M07、M08、L01 | 补 test-plan→最终证据追溯表；缺陷表补记录格式说明；删除“TODO(S2) 仍未实现”的过时表述 |
 | 范围决策 | H22 | 决策 3/4 标记青岑 2026-11-27 复核通过；SM 复核仍为 — |
 | S2/S3 记录 | M05、M06、M15、M16、M17、M30 | 测试/覆盖率数字标为 S3 当时快照；S2 燃尽图标注“收口示意，不是实测”；S2 结论改为“功能通过、流程未完成”；S2 悬赏补重置脚本 + 2026-11-27 950/50 复跑证据；aggregates 将“冻结=OPEN 悬赏”降级并写明账户缺失例外，对账测试覆盖缺失发起人 |
-| 质量证据 | H02、H03、H04、H05、H07、H10、H21、H30、M01、M02、M04、M09 | 重跑 281 单测 + 5 FlowIT；2026-11-29 在 a823251 重跑覆盖率，JaCoCo agent/report/check 统一到 `-Djacoco.dataFile`，四个 domain 均通过；新增 provenance；03-quality/final-test-report 已改对应日志与基线（H06 最终 CI 仍待补） |
+| 质量证据 | H02、H03、H04、H05、H07、H10、H21、H30、M01、M02、M04、M09 | 重跑 282 单测 + 5 FlowIT；2026-11-29 在 a823251 重跑覆盖率，JaCoCo agent/report/check 统一到 `-Djacoco.dataFile`，四个 domain 均通过；新增 provenance；03-quality/final-test-report 已改对应日志与基线（H06 最终 CI 仍待补） |
 | 真实 DB/并发 | H08、H09、H26 | 新增 FlowIT 用例：校验 P5 `rep_vote_award` 表与通知 link 索引随 Flyway 落库；真实 MySQL 上两个会话并发投赞成票，断言 2 条投票、score=2；Q-63 在 `co-mysql-dev` 真实 MySQL 核对：非零账户缺 marker 0 条、8 账户均有 marker，日志 `docs/qa/logs/q63-initial-points-check-2026-11-27.log` |
 | 发布索引 | H23 | final README 补 T4-08/v1.0.1/最终 CI 未完成项；口径改为 develop `a823251`，并注明 main `93163a1` / v1.0.1 tag `08613ec` 与 #256/#257 的差异 |
 | 个人总结 | H19、M20、M21、M27 | #116→#99；补 S2 SM；签字 2026-11-27；并发投票改“唯一键兜底/生产串行化，MySQL IT 待补”；Lab4 计数标历史快照 |
@@ -26,7 +26,7 @@
 
 | 项 | 已做 | 仍缺 |
 | --- | --- | --- |
-| H01 | 03-quality/final-test-report 已改 281；v1.0.1 notes 未动 | v1.0.1 release notes 的 268 与 PRIV-01 归发布 owner |
+| H01 | 03-quality/final-test-report 已改 282；v1.0.1 notes 未动 | v1.0.1 release notes 的 268 与 PRIV-01 归发布 owner |
 | H06 | final-test-report 已改当前 HEAD，本地 verify 日志已归档 | 最终 HEAD 的 GitHub Actions run/Testcontainers |
 
 ## 三、阻塞（需别人/环境/决策）
@@ -42,7 +42,7 @@
 ## 四、验证结果
 
 ```text
-后端：mvn -o verify（含 Testcontainers）→ BUILD SUCCESS，281 单测 + 5 FlowIT
+后端：mvn -o verify（含 Testcontainers）→ BUILD SUCCESS，282 单测 + 5 FlowIT
 日志：docs/qa/logs/mvn-verify-with-it-2026-11-27-v2.log
 演示重置：docs/qa/logs/reset-demo-account-2026-11-27.log（T2001 1000/0，OPEN 悬赏 EXPIRED）
 悬赏复跑：docs/qa/logs/bounty-smoke-2026-11-27.log（1000/0 → 950/50），截图 docs/scrum/s2-bounty-950-50.png；复跑后已重置回 1000/0

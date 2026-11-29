@@ -288,10 +288,10 @@ export function SearchPage() {
           </>
         )}
 
-        {/* ---- 相关问题：取结果里回答最多的一条作为入口，进入详情后右侧有完整的相关问题列表 ---- */}
+        {/* ---- 相关结果：取结果里回答最多的条目作为入口；详情页右侧才是 related API 的完整列表 ---- */}
         {data && data.items.length > 0 && (
           <>
-            <h3>相关问题</h3>
+            <h3>相关结果（按回答数）</h3>
             <ul className="plain">
               {[...data.items]
                 .sort((a, b) => b.answerCount - a.answerCount)

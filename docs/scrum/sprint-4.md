@@ -25,7 +25,7 @@
 | T4-01 | develop→main 发布 PR、v1.0.0 tag、GitHub Release、部署验证 | 陈明哲（SM）/ 魏志国（PO 审批） | ✅ PR #135 → `10925c7`；tag `v1.0.0`；[Release](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0) |
 | T4-08 | 两次彩排：≤15 分钟、每人 ≥2 分钟、两次顺利 | 陈明哲组织 / 全员 | ⬜ 第一次 2026-11-17、第二次发布后，见 [`rehearsal-log.md`](../final/rehearsal-log.md) |
 | T4-06 | 容量项（PB-41/43/45）范围决策：做或不做都要留痕 | 房国栋（记录：刘俊琒） | ✅ 三项均不做，理由/替代/后续见 [`s4-deferred-items-decision.md`](../reports/s4-deferred-items-decision.md) |
-| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、视频（`docs/final/demo-v1.0.0.webm`）与 **5/5 个人总结**（陈明哲、青岑、魏志国、刘俊琒、房国栋）已入库（#154）；仅剩两次彩排记录 |
+| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、视频（`docs/final/demo-v1.0.0.webm`）与 **5/5 个人总结**已入库（#154）；未完成：两次彩排（T4-08）、v1.0.1 tag/Release 与最终 HEAD CI 核对（见 `docs/final/README.md`） |
 
 ## 三、发布检查（T4-01）
 
@@ -69,9 +69,9 @@
 | 6 | 分支 | ✅ 通过 | main/develop 双保护 + 必需检查；发布走 develop→main PR |
 | 7 | CI / Scrum 工件 | 🟨 部分达成 | 集成测试与 CI 门禁绿；覆盖率 Sonar baseline `3750111` 为 73.8%（非 70.3%，且当前 HEAD 未复扫，见 `docs/final/03-quality.md`）；本文件 + 演示视频已入库；两次彩排（T4-08）、S4 计划会/站会/Review/Retro/燃尽图未执行（见 §6.2），故本维度不写「通过」（审计 W-32/W-63 更正） |
 
-**Sprint 4 结论：条件通过** —— 交付物与质量检查全部通过；**未完成项：T4-08（两次彩排）**，以及 W-02 的 v1.0.1 重发尚未完成；
-另：`v1.0.0` tag 指向 2026-11-17 的 `10925c7`，不含 11-18 之后的安全/质量修复（审计 W-02），
-需在所有 P1 修复合入后**重新走 develop→main 并重打 tag/Release**（计划见下）。
+**Sprint 4 结论：条件通过** —— 交付物与质量检查全部通过；**未完成项：T4-08（两次彩排）**，以及 v1.0.1 发布链核对；
+`v1.0.1` tag `08613ec` 已存在但未包含 #256/#257，`origin/main` 为 `93163a1`（PR #259 合并提交），需由 SM/PO 明确 tag 是否重打及 Release 资产；
+另：`v1.0.0` tag 指向 2026-11-17 的 `10925c7`，不含 11-18 之后的安全/质量修复（审计 W-02）。
 
 ### 6.1 重发计划（W-02）
 
