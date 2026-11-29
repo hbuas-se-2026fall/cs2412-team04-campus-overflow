@@ -28,7 +28,7 @@
 - V3 Projects 看板截图（48 PBI / Sprint Backlog）：[`screenshots/projects/`](screenshots/projects/README.md)
 - Discovery 覆盖率截图与 CSV：[`screenshots/coverage/`](screenshots/coverage/README.md)
 - 覆盖率与测试报告：CI Actions 构件 + [`03-quality.md`](03-quality.md) + [`screenshots/coverage/`](screenshots/coverage/README.md)
-- 发布记录：[`docs/release/v0.3.0.md`](../release/v0.3.0.md)、[`docs/reports/release-v0.2.0-v0.3.0.md`](../reports/release-v0.2.0-v0.3.0.md)
+- 发布记录：[`v1.0.1`](../release/v1.0.1.md)、[`v1.0.0`](../release/v1.0.0.md)、[`v0.3.0`](../release/v0.3.0.md)
 - v1.0.0 Release Notes：[`docs/release/v1.0.0.md`](../release/v1.0.0.md)（**已发布**：[Release v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)，tag → `10925c7`）
 - v1.0.0 发布验证：[`docs/reports/release-v1.0.0-verification.md`](../reports/release-v1.0.0-verification.md)
 - Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（已发布 v1.0.0；未完成：T4-08 两次彩排、v1.0.1 发布，SM 陈明哲）
@@ -36,7 +36,7 @@
 
 ## 交付检查（对应指导书 9.4）
 
-> 口径说明：`v1.0.0` tag 内的 `docs/final` 是发布时快照（当时只有 2 份个人总结、没有 5 分钟视频/四域覆盖率证据）；下面的 ✅ 指 **develop 最新（4254616）的归档**，tag 本身不包含后期补齐的材料；远端 main 仍落后 develop 74 个提交，不能用 main 作为最终口径。
+> 口径说明：`v1.0.0` tag 内的 `docs/final` 是发布时快照（当时只有 2 份个人总结、没有 5 分钟视频/四域覆盖率证据）；最终交付基线 = **main 标签 `v1.0.1`（提交 `08613ec`，2026-11-28 发布）**；`develop` 为日常集成分支，发布内容一律以 main 的 tag 为准（2026-11-29 审计 W-88 改为锚定表述，不再引用会漂移的 develop HEAD）。
 
 
 - [x] main 上的 `v1.0.0` 与完整提交历史（tag `v1.0.0` → `10925c7`）

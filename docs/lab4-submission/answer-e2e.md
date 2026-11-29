@@ -53,7 +53,7 @@ select id, question_id, author_id, score from campus_overflow.qa_answer;
 5. 答案未删除（否则 422 QA-1011）
 6. 通过后 `acceptedAnswerId = answer.id()`
 
-对应测试：`QuestionTest.Accepting` 5 条、`AnswerAndVoteServiceTest` 4/4 全绿。
+对应测试：`QuestionTest.Accepting` 5 条、`AnswerAndVoteServiceTest` 4/4 全绿（**W-99 注 2026-11-29**：Lab4 时点快照；当前口径 QuestionTest.Accepting 6 条、AnswerAndVoteServiceTest 为 44 用例之一部，见 `docs/qa/final-test-report.md`）。
 
 ## 六、QuestionRef 字段确认（与 A 刘俊琒）
 

@@ -24,7 +24,7 @@ user.name  : baigui
 user.email : W13636786666@163.com
 ```
 
-该邮箱**确实已在 GitHub 验证**，但验证在账号 **`Baigui-Yexing`（id 314526884）** 上，而不是课程用的 **`2177023844`**。证据：仓库提交 `c796c11` 的页面作者链接指向 `Baigui-Yexing`。
+该邮箱**确实已在 GitHub 验证**，但验证在账号 **`Baigui-Yexing`（id 314526884）** 上，而不是课程用的 **`2177023844`**。证据：仓库提交 `c796c11` 的页面作者链接指向 `Baigui-Yexing`（**W-102 注 2026-11-29**：该提交为整改前历史对象，当前分支已不可达——`git cat-file` 报 invalid object；证据以当时页面作者链接截图为准）。
 
 > 教训：光看"能不能 push"看不出问题，必须点开提交页面看**作者链接指向哪个账号**。
 
@@ -145,7 +145,7 @@ bash scripts/dev-env/audit-authors.sh 2177023844
 - **核心结论**：团队成员必须确认"提交归属的账号 = 课程登记账号"，只看邮箱是否验证过是不够的；
 - 房国栋已整改：改用 `2177023844` 的 noreply，本分支 4 个提交的作者已重写；
 - 其余 4 人：按下表补齐 `user.email` 与归属账号，全部 ✅ 后本任务关闭；
-- 证据：[`screenshots/identity-fangguodong.png`](screenshots/identity-fangguodong.png)（2026-11-18 实采：`git config --global user.name` = 房国栋、`user.email` = `333220585+2177023844@users.noreply.github.com`；按邮箱聚合显示该 noreply 有 **32 个提交且判定 OK**，而 `W13636786666@163.com` 仅 6 个提交、作者仍是 `baigui`）。
+- 证据：[`screenshots/identity-fangguodong.png`](screenshots/identity-fangguodong.png)（2026-11-18 实采：`git config --global user.name` = 房国栋、`user.email` = `333220585+2177023844@users.noreply.github.com`；按邮箱聚合显示该 noreply 有 **32 个提交且判定 OK**（**W-103 注 2026-11-29**：为审计当时快照；`git shortlog -sne --all` 当前输出该邮箱 52 个提交，随后续提交增长），而 `W13636786666@163.com` 仅 6 个提交、作者仍是 `baigui`）。
 
 ---
 

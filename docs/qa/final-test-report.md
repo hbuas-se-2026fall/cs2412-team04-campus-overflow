@@ -1,7 +1,7 @@
 # v1.0 最终测试报告（青岑本地复核）
 
 > 日期：2026-11-27
-> 基线：`develop` `71ee629`（PR #253 合并后；后端与 `5a74fb0` 相同）；本轮分支另含管理页状态改动与合并提交
+> 基线：main 标签 `v1.0.1`（`08613ec`，2026-11-29 W-105 锚定改写；数字口径 281 单测 + 5 FlowIT = 286 为最终版）
 > 环境：Windows 11 / JDK 21.0.10 / Maven 3.9.2；前端 Node.js
 > 说明：本报告只记录本轮实际跑过的命令；Testcontainers 集成测试已在 Docker Desktop 29.9.3 上跑通。
 > 复跑记录：2026-11-27 在管理页改动上执行 `mvn -o verify`（含 Testcontainers），结果 BUILD SUCCESS、281 单测 + 5 FlowIT 全绿；合并 develop `71ee629` 后重跑前端 Vitest 16 条全绿。原始日志 [`logs/mvn-verify-with-it-2026-11-27-v2.log`](logs/mvn-verify-with-it-2026-11-27-v2.log)。

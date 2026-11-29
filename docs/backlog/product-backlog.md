@@ -70,7 +70,7 @@
 
 ### S4 范围内未交付项（决策留痕）
 
-v1.0.0 于 2026-11-17 发布并冻结范围，以下三条 Could 项**未交付**，从 S4 迭代移出（26 SP → 实际交付 15 SP）：
+v1.0.0 于 2026-11-17 发布并冻结范围，以下三条 Could 项**未交付**，从 S4 迭代移出（26 SP → 实际交付 15 SP。**W-33 注**：15 SP 为 S4 迭代口径；v1.0.0 tag 内不含 PB-42——其 PR #151 合入 15:50 晚于 tag 11:01，属 tag 后增量）：
 
 | PBI | 用户故事 | SP | Issue | 处置 |
 | --- | --- | ---: | --- | --- |
@@ -104,12 +104,12 @@ PB-05（注册，3）+ PB-06（发布问题，5）+ PB-07（列表，3）+ PB-08
 | PB-08 | 问题详情 | `US-04.feature` |
 | PB-09 | 提交回答 | `US-09-answer-question.feature` |
 | PB-10 | 采纳答案 | `US-08-accept-answer.feature` |
-| PB-11 | 投票 | `US-05-upvote-answer.feature` |
+| PB-11 | 投票 | `US-05-upvote-answer.feature`（仅回答投票 3 场景；问题投票/改投/撤销由 `AnswerAndVoteServiceTest`、集成测试覆盖——W-48 口径注） |
 | PB-12 | 编辑问题与回答（Must） | `US-12-edit-content.feature` |
 | PB-13 | 软删除问题与回答（Must） | `US-13-soft-delete.feature` |
 | PB-14 | 教师认证优质回答（Should） | 复用 `US-09-answer-question.feature` 的回答链路 + 领域用例 `AnswerTest.Endorsing`（认证仅管理者、未认证过、已删拒绝） |
 | PB-15 | 评论与一层回复 | `US-15-comment.feature` |
-| PB-16 | 热门标签浏览（Should） | 复用 `US-07-tag-filter.feature` 的热门标签场景（`TagController.popular`，limit 1–50） |
+| PB-16 | 热门标签浏览（Should） | `TagController.popular`（limit 1–50）由集成测试覆盖；`US-07-tag-filter.feature` 实为标签筛选场景、未含热门标签（W-49 口径注） |
 | PB-17 | QaQueryApi 查询问题引用（Must） | 技术接口：`QaQueryApiImplTest` 4 条 + 悬赏/通知 E2E（`BountyAndAccountTest`、通知用例），无用户场景 |
 
 ### 其余 PBI 的验收依据（用户故事之外的条目）

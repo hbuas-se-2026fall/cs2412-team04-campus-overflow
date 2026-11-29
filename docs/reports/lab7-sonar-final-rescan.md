@@ -1,4 +1,4 @@
-# Lab 7 · SonarQube 最终复扫证据（Gate PASSED）
+# Lab 7 · SonarQube baseline `3750111` 复扫证据（Gate PASSED；非最终 HEAD 复扫，2026-11-29 W-108 正名）
 
 > 执行人：房国栋（D，2177023844）　执行日期：2026-11-25 10:20（分析时间戳）
 > 代码基线：`fix/audit-f-findings-fangguodong`（合入 `develop` @ `3750111`）。**注意：该 baseline 早于当前 HEAD `62332d2`，3750111..HEAD 仍有 78 个 backend 文件变更；本次 Gate PASSED 只对 3750111 成立，最终 HEAD 尚未复扫。**

@@ -80,7 +80,7 @@ histogram_quantile(0.95,
 启动：
 
 ```bash
-docker compose -f deploy/docker-compose.yml --profile observability up -d --build
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile observability up -d --build（W-109 注 2026-11-29：生产 compose 密钥全必填，须 --env-file；历史运行无此前缀）
 # Prometheus: http://localhost:9090
 # Grafana:    http://localhost:3000  (admin / admin，首次登录会要求改密)
 # Dashboard:  CampusOverflow / CampusOverflow · 质量与可观测性
