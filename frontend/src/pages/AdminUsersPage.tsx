@@ -102,12 +102,13 @@ export function AdminUsersPage() {
 
   // 审计 P-56：后端 T4-02 有 disable 接口（禁用并撤销会话），管理页此前没有入口
   const disableUser = async (user: AdminUser) => {
-    if (!confirmDestructive(`确认禁用 ${user.displayName}？该账号现有会话会立即失效。`)) return;
+    if (!confirmDestructive(`确认永久封禁 ${user.displayName}？该账号现有会话会立即失效，且无法再登录。`))
+      return;
     setNotice('');
     setError('');
     try {
       await api.disableUser(user.id);
-      setNotice(`已禁用 ${user.displayName}，其现有会话已失效`);
+      setNotice(`已永久封禁 ${user.displayName}，其现有会话已失效`);
       reload();
     } catch (e: unknown) {
       setError(errorMessage(e));
@@ -284,8 +285,13 @@ function AdminUserRow({
               >
                 改角色
               </button>
-              <button className="danger" disabled={busy} onClick={() => void run(() => onDisable(user))}>
-                禁用
+              <button
+                className="danger"
+                disabled={busy}
+                title="永久封禁：立即失效现有会话，且该账号无法再登录"
+                onClick={() => void run(() => onDisable(user))}
+              >
+                永久封禁
               </button>
             </>
           )}

@@ -2,6 +2,8 @@ import type {
   AdminUser,
   Bounty,
   Course,
+  CourseMember,
+  CourseRole,
   LeaderboardEntry,
   LedgerEntry,
   Me,
@@ -114,11 +116,22 @@ export const api = {
     request<{ myVote: number; scoreDelta: number }>('PUT', '/v1/votes', { targetType, targetId, value }),
   comment: (targetType: 'QUESTION' | 'ANSWER', targetId: number, body: string, parentId?: number) =>
     request<{ id: number }>('POST', '/v1/comments', { targetType, targetId, body, parentId }),
+  /** 删除评论：后端只允许作者或管理员，删顶层评论会级联删回复 */
+  deleteComment: (commentId: number) => request<void>('DELETE', `/v1/comments/${commentId}`),
 
   // 课程：列表带 myRole（null 表示未加入），加入成功后返回 204；未登录也能浏览列表。
   courses: () => get<Course[]>('/v1/courses'),
   myCourses: () => get<Course[]>('/v1/courses/mine'),
   joinCourse: (courseId: number) => request<void>('POST', `/v1/courses/${courseId}/join`, {}),
+
+  /** 教师/管理员创建课程（后端 POST /v1/courses，201 返回 id） */
+  createCourse: (body: { code: string; name: string; term: string }) =>
+    request<{ id: number }>('POST', '/v1/courses', body),
+  /** 课程成员列表（需登录；v1.0 仅登录可读） */
+  courseMembers: (courseId: number) => get<CourseMember[]>(`/v1/courses/${courseId}/members`),
+  /** 任命/改派课程内角色（助教/教师/学生） */
+  assignCourseRole: (courseId: number, userId: number, role: CourseRole) =>
+    request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
 
   search: (
     q: string,

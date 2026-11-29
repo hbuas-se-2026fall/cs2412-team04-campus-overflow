@@ -87,6 +87,10 @@ export function CourseCard({ course, authenticated, onJoined }: Props) {
             加入后查看课程问题
           </button>
         )}
+        {/* 教师/助教才有成员管理入口（后端对非管理者返回 403，这里只做入口显隐） */}
+        {(course.myRole === 'TEACHER' || course.myRole === 'TA') && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理成员</button>
+        )}
       </div>
     </li>
   );
