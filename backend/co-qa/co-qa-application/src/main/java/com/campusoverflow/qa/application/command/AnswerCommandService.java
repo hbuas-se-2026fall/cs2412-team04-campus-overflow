@@ -50,8 +50,14 @@ public class AnswerCommandService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public long submit(Actor actor, long questionId, String body) {
-        Question question = loadQuestion(questionId);
+        // 与采纳/删除共用问题行锁：既避免“已采纳仍提交”，也允许清理指向已删回答的历史脏数据。
+        Question question = loadQuestionForUpdate(questionId);
         requireCanParticipate(question, actor);
+        if (question.acceptedAnswerId() != null
+                && !acceptedAnswerStillVisible(questionId, question.acceptedAnswerId())) {
+            question.clearAcceptedAnswer(question.acceptedAnswerId(), clock.instant());
+            questions.save(question);
+        }
 
         Answer answer = Answer.submit(question, actor.userId(), MarkdownBody.ofAnswer(body), clock.instant());
         answers.save(answer);
@@ -155,13 +161,7 @@ public class AnswerCommandService {
         ));
     }
 
-    private Question loadQuestion(long id) {
-        return questions.findById(id)
-                .filter(q -> !q.isDeleted())
-                .orElseThrow(() -> new NotFoundException("QA-4001", "问题不存在或已删除"));
-    }
-
-    /** 状态变更（采纳 / 删除 / 编辑 / 认证回答）统一先锁问题行。 */
+    /** 状态变更（提交 / 采纳 / 删除 / 编辑 / 认证回答）统一先锁问题行。 */
     private Question loadQuestionForUpdate(long id) {
         return questions.findByIdForUpdate(id)
                 .filter(q -> !q.isDeleted())

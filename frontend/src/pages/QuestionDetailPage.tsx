@@ -239,7 +239,9 @@ export function QuestionDetailPage() {
           />
         ))}
 
-        {me ? (
+        {q.acceptedAnswerId != null ? (
+          <p className="muted">该问题已采纳回答，已停止接收新回答。</p>
+        ) : me ? (
           <section className="answer-form">
             <h3>写回答</h3>
             <textarea
@@ -495,6 +497,22 @@ function CommentList({
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [error, setError] = useState('');
+  const { me } = useAuth();
+
+  const canDelete = (comment: Comment) =>
+    Boolean(me && (me.id === comment.author.id || me.role === 'ADMIN'));
+
+  const remove = async (comment: Comment) => {
+    const extra = comment.parentId ? '' : '顶层评论会同时删除其下回复。';
+    if (!confirmDestructive(`确定删除这条评论？${extra}`)) return;
+    try {
+      await api.deleteComment(comment.id);
+      setError('');
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
 
   const submit = async (parentId?: number) => {
     try {
@@ -530,11 +548,21 @@ function CommentList({
                 回复
               </button>
             )}
+            {canDelete(c) && (
+              <button className="link danger" onClick={() => void remove(c)}>
+                删除
+              </button>
+            )}
           </div>
           {repliesOf(c.id).map((r) => (
             <div className="comment reply" key={r.id}>
               <span>{highlightMentions(r.body)}</span>
               <span className="muted"> — {r.author.displayName}</span>
+              {canDelete(r) && (
+                <button className="link danger" onClick={() => void remove(r)}>
+                  删除
+                </button>
+              )}
             </div>
           ))}
           {replyTo === c.id && (

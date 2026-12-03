@@ -116,6 +116,7 @@ export const api = {
     request<{ myVote: number; scoreDelta: number }>('PUT', '/v1/votes', { targetType, targetId, value }),
   comment: (targetType: 'QUESTION' | 'ANSWER', targetId: number, body: string, parentId?: number) =>
     request<{ id: number }>('POST', '/v1/comments', { targetType, targetId, body, parentId }),
+  deleteComment: (commentId: number) => request<void>('DELETE', `/v1/comments/${commentId}`),
 
   // 课程：列表带 myRole（null 表示未加入），加入成功后返回 204；未登录也能浏览列表。
   courses: () => get<Course[]>('/v1/courses'),
@@ -200,4 +201,5 @@ export const api = {
     request<void>('PUT', `/v1/admin/users/${userId}/role`, { role }),
   /** 禁用违规账号（T4-02）：后端会同时撤销该账号的会话 */
   disableUser: (userId: number) => request<void>('PUT', `/v1/admin/users/${userId}/disable`, {}),
+  enableUser: (userId: number) => request<void>('PUT', `/v1/admin/users/${userId}/enable`, {}),
 };
