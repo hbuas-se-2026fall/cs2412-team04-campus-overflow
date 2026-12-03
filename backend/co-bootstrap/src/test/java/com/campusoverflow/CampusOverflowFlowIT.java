@@ -10,9 +10,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.campusoverflow.identity.application.AdminUserService;
+import com.campusoverflow.identity.application.CourseService;
+import com.campusoverflow.identity.application.CreateCourseCommand;
+import com.campusoverflow.identity.application.CreateStaffCommand;
+import com.campusoverflow.qa.application.command.AnswerCommandService;
+import com.campusoverflow.reputation.application.BountyService;
+import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -30,6 +41,9 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -69,6 +83,21 @@ class CampusOverflowFlowIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    AdminUserService adminUsers;
+
+    @Autowired
+    CourseService courses;
+
+    @Autowired
+    BountyService bounties;
+
+    @Autowired
+    AnswerCommandService answerCommands;
+
+    @Autowired
+    PlatformTransactionManager txManager;
 
     @Test
     void 提问到采纳的完整链路会异步结算声誉并更新搜索与通知() throws Exception {
@@ -433,6 +462,257 @@ class CampusOverflowFlowIT {
                 .andExpect(jsonPath("$[?(@.name=='课程标签2001')]").isNotEmpty());
     }
 
+    /**
+     * Q-25 / #263：删除已采纳回答与并发编辑共用问题行锁。
+     * 删除先进入锁队列时必须先提交；编辑拿到锁后按已删除返回 404，不能把回答复活，
+     * 同时 answer_count 只能减一次、accepted_answer_id 必须释放。
+     */
+    @Test
+    void Q25删除已采纳回答与并发编辑在真实MySQL上串行化且计数不回涨() throws Exception {
+        long teacherId = createTeacher("it263teacher", "IT263教师", "it263teacher@campus.edu.cn");
+        long courseId = createCourse(teacherId, "IT263教师", "IT263");
+        register("it263asker", "IT263提问者", "it263asker@campus.edu.cn");
+        register("it263answerer", "IT263回答者", "it263answerer@campus.edu.cn");
+        MockHttpSession teacher = login("it263teacher");
+        MockHttpSession asker = login("it263asker");
+        MockHttpSession answerer = login("it263answerer");
+        join(asker, courseId);
+        join(answerer, courseId);
+
+        long questionId = ask(asker, courseId, "删除已采纳回答时并发编辑会不会复活？",
+                "这条问题用于验证删除已采纳回答与并发编辑在真实 MySQL 上按问题行锁串行化。",
+                "并发", "删除", "回答");
+        long answerId = answer(answerer, questionId, "这条回答会先被采纳，然后再与编辑请求并发删除。");
+        accept(asker, questionId, answerId);
+
+        assertThat(jdbc.queryForObject("SELECT answer_count FROM qa_question WHERE id = ?",
+                Integer.class, questionId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT accepted_answer_id FROM qa_question WHERE id = ?",
+                Long.class, questionId)).isEqualTo(answerId);
+
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                // 先由测试线程占住问题行，确保删除请求一定排到编辑请求前面。
+                jdbc.queryForObject("SELECT id FROM qa_question WHERE id = ? FOR UPDATE", Long.class, questionId);
+                locked.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+
+            Future<Integer> deleted = pool.submit(() -> mvc.perform(delete("/api/v1/answers/" + answerId)
+                            .session(teacher).with(csrf()))
+                    .andReturn().getResponse().getStatus());
+            Thread.sleep(300);
+            Future<Integer> edited = pool.submit(() -> mvc.perform(put("/api/v1/answers/" + answerId)
+                            .session(answerer).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"body\":\"并发编辑把正文改成足够长的新内容，但回答已经被删除，不应复活。\"}"))
+                    .andReturn().getResponse().getStatus());
+            Thread.sleep(300);
+            release.countDown();
+
+            assertThat(deleted.get(10, TimeUnit.SECONDS)).isEqualTo(204);
+            assertThat(edited.get(10, TimeUnit.SECONDS)).isEqualTo(404);
+            holder.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForObject("SELECT answer_count FROM qa_question WHERE id = ?",
+                Integer.class, questionId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT accepted_answer_id FROM qa_question WHERE id = ?",
+                Long.class, questionId)).isNull();
+        assertThat(jdbc.queryForObject("SELECT deleted_at FROM qa_answer WHERE id = ?",
+                java.sql.Timestamp.class, answerId)).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT body FROM qa_answer WHERE id = ?", String.class, answerId))
+                .doesNotContain("并发编辑把正文");
+    }
+
+    /**
+     * Q-53 / #264：每日上限按实际入账值回滚。
+     * 目标用户先预置 195 点“今日被投票”流水；两个并发赞中只有一个能实际入账 +5。
+     * 之后改踩只能扣实际入账的 5 分，不能按票面 10 分扣；反复切换也不能继续刷正向分。
+     */
+    @Test
+    void Q53投票日上限截断与撤销在真实MySQL上按实际入账回滚() throws Exception {
+        register("it264author", "IT264作者", "it264author@campus.edu.cn");
+        long targetId = register("it264target", "IT264目标", "it264target@campus.edu.cn");
+        long voterAId = register("it264voter1", "IT264投票甲", "it264voter1@campus.edu.cn");
+        long voterBId = register("it264voter2", "IT264投票乙", "it264voter2@campus.edu.cn");
+        MockHttpSession author = login("it264author");
+        MockHttpSession target = login("it264target");
+        MockHttpSession voterA = login("it264voter1");
+        MockHttpSession voterB = login("it264voter2");
+
+        // 先等注册事件开出账户，再预置“今日已获得 195 点投票正向分”。
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rep_account WHERE user_id = ?",
+                        Integer.class, targetId)).isEqualTo(1));
+        jdbc.update("UPDATE rep_account SET reputation = 195 WHERE user_id = ?", targetId);
+        jdbc.update("""
+                INSERT INTO rep_ledger (user_id, event_id, reason, delta, ref_type, ref_id, created_at)
+                VALUES (?, ?, 'ANSWER_VOTE', 195, 'ANSWER', 999999, UTC_TIMESTAMP(6))
+                """, targetId, "it264-seed-" + targetId);
+
+        long questionId = ask(author, null, "投票每日上限如何按实际入账回滚？",
+                "这条公开问题用于验证被每日上限截断的赞在改踩、撤销时只回滚实际入账值。",
+                "并发", "投票上限", "测试");
+        long answerA = answer(target, questionId, "目标用户的第一条回答，用于并发赞与改踩。");
+        long answerB = answer(target, questionId, "目标用户的第二条回答，用于并发赞触及每日上限。");
+
+        concurrentVotes(voterA, answerA, voterB, answerB, 1);
+
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                    Integer.class, targetId)).isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rep_vote_award WHERE target_user_id = ?",
+                    Integer.class, targetId)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT SUM(applied_delta) FROM rep_vote_award WHERE target_user_id = ?",
+                    Integer.class, targetId)).isEqualTo(5);
+        });
+
+        // 并发赞谁拿到 +5 由账户行锁决定，不假设一定是 voterA；按实际入账值找出被截断的那一票。
+        int appliedA = appliedDelta(voterAId, answerA);
+        int appliedB = appliedDelta(voterBId, answerB);
+        assertThat(Math.max(appliedA, appliedB)).isEqualTo(5);
+        assertThat(Math.min(appliedA, appliedB)).isZero();
+        MockHttpSession cappedVoter = appliedA == 5 ? voterA : voterB;
+        MockHttpSession otherVoter = appliedA == 5 ? voterB : voterA;
+        long cappedVoterId = appliedA == 5 ? voterAId : voterBId;
+        long cappedAnswer = appliedA == 5 ? answerA : answerB;
+        long otherAnswer = appliedA == 5 ? answerB : answerA;
+
+        // 直接改踩：只回滚实际入账的 +5 与 -2 的差，不能按票面 +10 扣成 188。
+        assertThat(vote(cappedVoter, cappedAnswer, -1)).isEqualTo(200);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isEqualTo(-2);
+            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                    Integer.class, targetId)).isEqualTo(193);
+        });
+
+        // 再改赞：当日 200 点正向额度已经用满，本次实际入账为 0，不能继续加到 203。
+        assertThat(vote(cappedVoter, cappedAnswer, 1)).isEqualTo(200);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isZero();
+            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                    Integer.class, targetId)).isEqualTo(195);
+        });
+
+        // 反复“踩→赞”只在 193 与 195 之间摆动，不会把声誉刷成负数，也不会突破 200。
+        for (int i = 0; i < 3; i++) {
+            assertThat(vote(cappedVoter, cappedAnswer, -1)).isEqualTo(200);
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                            Integer.class, targetId)).isEqualTo(193));
+            assertThat(vote(cappedVoter, cappedAnswer, 1)).isEqualTo(200);
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                            Integer.class, targetId)).isEqualTo(195));
+        }
+
+        assertThat(vote(cappedVoter, cappedAnswer, 0)).isEqualTo(200);
+        assertThat(vote(otherVoter, otherAnswer, 0)).isEqualTo(200);
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM rep_vote_award
+                    WHERE target_user_id = ? AND applied_delta <> 0
+                    """, Integer.class, targetId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                    Integer.class, targetId)).isEqualTo(195);
+        });
+    }
+
+    /**
+     * Q-57 / #265：到期退款与在途采纳共用问题行锁。
+     * 先让采纳请求占住问题行，再触发到期任务；到期任务必须等采纳提交后看到可见采纳，
+     * 放弃退款，让 AnswerAccepted 事件把悬赏正常结算给回答者。
+     */
+    @Test
+    void Q57到期退款与在途采纳在真实MySQL上按问题行锁串行化() throws Exception {
+        long teacherId = createTeacher("it265teacher", "IT265教师", "it265teacher@campus.edu.cn");
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT available_points FROM rep_account WHERE user_id = ?",
+                        Integer.class, teacherId)).isGreaterThanOrEqualTo(1000));
+        long courseId = createCourse(teacherId, "IT265教师", "IT265");
+        long askerId = register("it265asker", "IT265提问者", "it265asker@campus.edu.cn");
+        long answererId = register("it265answerer", "IT265回答者", "it265answerer@campus.edu.cn");
+        MockHttpSession teacher = login("it265teacher");
+        MockHttpSession asker = login("it265asker");
+        MockHttpSession answerer = login("it265answerer");
+        join(asker, courseId);
+        join(answerer, courseId);
+
+        long questionId = ask(asker, courseId, "悬赏到期退款与在途采纳如何串行化？",
+                "这条问题用于验证到期退款与在途采纳共用问题行锁，不会把应发给回答者的悬赏提前退掉。",
+                "悬赏", "并发", "测试");
+        long answerId = answer(answerer, questionId, "这条回答会在悬赏到期的同时被采纳，用于验证结算优先。");
+        long bountyId = idOf(mvc.perform(post("/api/v1/questions/" + questionId + "/bounty")
+                        .session(teacher).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"points\":50,\"days\":1}"))
+                .andExpect(status().isCreated()).andReturn());
+
+        // 采纳必须发生在到期之前，到期任务才可能在“事件还没消费”时误退款。
+        // 先把到期时间设到 3 秒后，在途采纳完成后等它真正到期，再触发 expireDue。
+        jdbc.update("UPDATE rep_bounty SET expires_at = UTC_TIMESTAMP(6) + INTERVAL 3 SECOND WHERE id = ?",
+                bountyId);
+        assertThat(jdbc.queryForObject("SELECT status FROM rep_bounty WHERE id = ?", String.class, bountyId))
+                .isEqualTo("OPEN");
+
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch acceptedInside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            // 在未提交事务里真实执行 accept：拿到问题行锁后停住，模拟“采纳在途”。
+            Future<?> acceptTx = pool.submit(() -> tx.executeWithoutResult(status -> {
+                answerCommands.accept(new Actor(askerId, "IT265提问者", Role.STUDENT), questionId, answerId);
+                acceptedInside.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(acceptedInside.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // 采纳已在未提交事务中完成；现在等悬赏真正到期，再让到期任务进来抢问题行锁。
+            await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                    assertThat(jdbc.queryForObject(
+                            "SELECT expires_at <= UTC_TIMESTAMP(6) FROM rep_bounty WHERE id = ?",
+                            Boolean.class, bountyId)).isTrue());
+
+            Future<Integer> expired = pool.submit(bounties::expireDue);
+            Thread.sleep(300);
+            release.countDown();
+
+            assertThat(expired.get(10, TimeUnit.SECONDS)).isZero();
+            acceptTx.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject("SELECT status FROM rep_bounty WHERE id = ?",
+                    String.class, bountyId)).isEqualTo("AWARDED");
+            assertThat(jdbc.queryForObject("SELECT winner_id FROM rep_bounty WHERE id = ?",
+                    Long.class, bountyId)).isEqualTo(answererId);
+            assertThat(jdbc.queryForObject("SELECT answer_id FROM rep_bounty WHERE id = ?",
+                    Long.class, bountyId)).isEqualTo(answerId);
+        });
+        assertThat(jdbc.queryForObject("SELECT frozen_points FROM rep_account WHERE user_id = ?",
+                Integer.class, teacherId)).isZero();
+    }
+
     private long register(String username, String displayName, String email) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -453,6 +733,96 @@ class CampusOverflowFlowIT {
     private long idOf(MvcResult result) throws Exception {
         JsonNode node = json.readTree(result.getResponse().getContentAsString());
         return node.get("id").asLong();
+    }
+
+    private long createTeacher(String username, String displayName, String email) {
+        return adminUsers.createStaff(new Actor(0L, "IT 初始化", Role.ADMIN),
+                new CreateStaffCommand(username, displayName, email, "Campus2026", Role.TEACHER, "计算机工程学院"));
+    }
+
+    private long createCourse(long teacherId, String teacherName, String code) {
+        return courses.create(new Actor(teacherId, teacherName, Role.TEACHER),
+                new CreateCourseCommand(code, "并发测试课程", "2026-秋"));
+    }
+
+    private void join(MockHttpSession session, long courseId) throws Exception {
+        mvc.perform(post("/api/v1/courses/" + courseId + "/join").session(session).with(csrf()))
+                .andExpect(status().isNoContent());
+    }
+
+    private long ask(MockHttpSession session, Long courseId, String title, String body, String... tags)
+            throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (courseId != null) {
+            payload.put("courseId", courseId);
+        }
+        payload.put("title", title);
+        payload.put("body", body);
+        payload.put("tags", List.of(tags));
+        MvcResult result = mvc.perform(post("/api/v1/questions").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn();
+        return idOf(result);
+    }
+
+    private long answer(MockHttpSession session, long questionId, String body) throws Exception {
+        MvcResult result = mvc.perform(post("/api/v1/questions/" + questionId + "/answers")
+                        .session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\":" + json.writeValueAsString(body) + "}"))
+                .andExpect(status().isCreated()).andReturn();
+        return idOf(result);
+    }
+
+    private int accept(MockHttpSession session, long questionId, long answerId) throws Exception {
+        return mvc.perform(put("/api/v1/questions/" + questionId + "/accepted-answer")
+                        .session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"answerId\":" + answerId + "}"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int vote(MockHttpSession session, long answerId, int value) throws Exception {
+        return mvc.perform(put("/api/v1/votes").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"ANSWER\",\"targetId\":" + answerId
+                                + ",\"value\":" + value + "}"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private void concurrentVotes(MockHttpSession firstSession, long firstAnswerId,
+                                 MockHttpSession secondSession, long secondAnswerId, int value) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Future<Integer> first = pool.submit(() -> {
+                ready.countDown();
+                if (!go.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("并发投票未同时开始");
+                }
+                return vote(firstSession, firstAnswerId, value);
+            });
+            Future<Integer> second = pool.submit(() -> {
+                ready.countDown();
+                if (!go.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("并发投票未同时开始");
+                }
+                return vote(secondSession, secondAnswerId, value);
+            });
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private int appliedDelta(long voterId, long answerId) {
+        return jdbc.queryForObject("""
+                SELECT applied_delta FROM rep_vote_award
+                WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
+                """, Integer.class, voterId, answerId);
     }
 
     private record RegisterPayload(String username, String displayName, String email, String password,
