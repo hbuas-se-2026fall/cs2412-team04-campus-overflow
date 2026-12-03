@@ -1,10 +1,10 @@
-# Sprint 4 · 稳定化与发布 v1.0.0
+# Sprint 4 · 稳定化与发布 v1.0.0 → v1.0.3
 
 > Scrum Master：陈明哲（E）　PO / 发布经理：魏志国
 > 时间盒：2026-11-17 ～ 11-19（实际，原计划 12-07～12-11；与 `docs/final/04-process.md` 第 13 行一致；审计 W-61 补记）
-> 范围：稳定化、禁用账号、可观测性、v1.0.0 发布、彩排
-> 状态：**已发布 v1.0.0（2026-11-17）**；T4-08 彩排待执行。
-> 更新：T4-02（#127）、T4-04（#128）、T4-05（#129）、T4-07（#130）已合入；T4-01 已完成（PR #135 / tag v1.0.0 / Release），干净环境**全栈 compose 构建**已于 2026-11-18 验证并修复 Dockerfile 缺陷；T4-08 彩排待执行。
+> 范围：稳定化、禁用账号、可观测性、发布、彩排
+> 状态：**最终发布 v1.0.3（2026-11-29，tag → main `e2c0849`）**；T4-08 彩排待执行。
+> 更新：T4-02（#127）、T4-04（#128）、T4-05（#129）、T4-07（#130）已合入；T4-01 已从 v1.0.0 延续到 v1.0.1/v1.0.2/v1.0.3，干净环境**全栈 compose 构建**已验证；T4-08 彩排待执行。
 
 ## 一、Sprint 目标
 
@@ -22,10 +22,10 @@
 | T4-03 | Markdown 实时预览 + 代码高亮（PB-42，S4/Should/3 SP） | 房国栋 | ✅ #151（合入 2026-11-17 15:50 北京，**晚于 v1.0.0 tag 11:01**，属 tag 后增量，不计入 v1.0.0；审计 2-13） |
 | T4-05 | 管理页：待认证学生、认证、建教职工、改角色 | 青岑 | ✅ #129；截图 `docs/final/screenshots/admin/` |
 | T4-07 | README、ADR-010、用户手册 | 青岑 | ✅ #130 |
-| T4-01 | develop→main 发布 PR、v1.0.0 tag、GitHub Release、部署验证 | 陈明哲（SM）/ 魏志国（PO 审批） | ✅ PR #135 → `10925c7`；tag `v1.0.0`；[Release](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0) |
+| T4-01 | develop→main 发布 PR、版本 tag、GitHub Release、部署验证 | 陈明哲（SM）/ 魏志国（PO 审批） | ✅ v1.0.0 → PR #135；最终 **v1.0.3 → main `e2c0849`**；[Release](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.3) |
 | T4-08 | 两次彩排：≤15 分钟、每人 ≥2 分钟、两次顺利 | 陈明哲组织 / 全员 | 🟨 已排期 2026-11-30 / 12-01 19:00（Issue #277），待执行；见 [`rehearsal-log.md`](../final/rehearsal-log.md) |
 | T4-06 | 容量项（PB-41/43/45）范围决策：做或不做都要留痕 | 房国栋（记录：刘俊琒） | ✅ 三项均不做，理由/替代/后续见 [`s4-deferred-items-decision.md`](../reports/s4-deferred-items-decision.md) |
-| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、**5:00 mp4**（`demo-v1.0.0-5min.mp4`，webm 为 55s 早期短版录制源，W-89 口径更正）与 **5/5 个人总结**（陈明哲、青岑、魏志国、刘俊琒、房国栋）已入库（#154）；**仅剩两次彩排记录**（T4-08）。v1.0.1 已发布（tag `08613ec`），但 tag 早于 main HEAD `93163a1`（#259），最终 HEAD CI/Sonar 复扫仍需单独说明 |
+| 9.4 交付物 | 七项索引、个人总结、≤5 分钟视频 | 全员 | 🟨 索引、**5:00 mp4** 与 **5/5 个人总结** 已入库；v1.0.3 tag/Release/main 已完成。**仅剩两次彩排记录**（T4-08）；Sonar 最新 HEAD 仍需单独复扫 |
 
 ## 三、发布检查（T4-01）
 
@@ -37,10 +37,12 @@
 - [x] `v1.0.0` tag 指向 main 合并提交 `10925c7`
 - [x] GitHub Release（[v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)）
 - [x] 干净环境 `docker compose up -d mysql redis` + backend 启动、health=UP（[`s4-clean-env-deploy-verify.md`](../reports/s4-clean-env-deploy-verify.md)，#150）
+- [x] 最终 `v1.0.3` tag 指向 main `e2c0849`，GitHub Release 已发布
+- [x] main `e2c0849` CI run `46236567089`：后端、前端、容器镜像、部署配置校验全部成功
 
 ## 四、验收标准
 
-- [x] v1.0.0 tag 与 GitHub Release 可见
+- [x] v1.0.3 tag 与 GitHub Release 可见
 - [x] 禁用账号：非 ADMIN 403、禁自己 ID-1007、禁用后旧会话失效且登录失败（[`s4-disable-account.md`](../reports/s4-disable-account.md)）
 - [x] `mvn verify` / CI 全绿，覆盖率报告可点开（`docs/final/screenshots/coverage/`）
 - [x] 干净环境按 README 启动并完成注册→登录→提问→回答（compose 基础设施 #150 + 全新库全流程 [`s4-clean-env-full-flow.md`](../reports/s4-clean-env-full-flow.md)）
@@ -69,15 +71,13 @@
 | 6 | 分支 | ✅ 通过 | main/develop 双保护 + 必需检查；发布走 develop→main PR |
 | 7 | CI / Scrum 工件 | 🟨 部分达成 | 集成测试与 CI 门禁绿；覆盖率 Sonar baseline `3750111` 为 73.8%（非 70.3%，且当前 HEAD 未复扫，见 `docs/final/03-quality.md`）；本文件 + 演示视频已入库；两次彩排（T4-08）、S4 计划会/站会/Review/Retro/燃尽图未执行（见 §6.2），故本维度不写「通过」（审计 W-32/W-63 更正） |
 
-**Sprint 4 结论：条件通过** —— 交付物与质量检查全部通过；**未完成项：T4-08（两次彩排）**，v1.0.1 已于 2026-11-28 发布（tag 重打至 main `93163a1`，W-139 同步）；
-另：`v1.0.0` tag 指向 2026-11-17 的 `10925c7`，不含 11-18 之后的安全/质量修复（审计 W-02），
-该计划已于 2026-11-28~29 执行：#250/#258/#259 合入 main，tag 重打至 `93163a1`（W-139 收口；例外说明见 `docs/release/v1.0.1.md`）。
+**Sprint 4 结论：条件通过** —— 最终 v1.0.3 已发布并指向 main `e2c0849`，交付物与质量检查通过；**未完成项仅剩 T4-08（两次彩排）**。Sonar baseline 已通过，但最新 HEAD 的 Sonar 复扫没有独立归档，已在最终材料中保持为待办而不是宣称通过。
 
 ### 6.1 重发计划（W-02）
 
 1. 前置：所有 P1 审计项（W-01~W-07 的代码部分、SEC 系列）合入 `develop` 且 CI 全绿；
-2. 动作：`develop → main` 发布 PR（2 Approve + 三项必需检查）→ 打 `v1.0.1` tag → 以 `docs/release/` 更新后的 Release Notes 发布；
-3. 验收：tag 内 `docs/final` 为最终版、个人总结 5 份齐全、彩排记录已填。
+2. 动作：已完成 `develop → main` 发布 PR（2 Approve + 三项必需检查）→ v1.0.1/v1.0.2/v1.0.3 标签与 Release；
+3. 验收：v1.0.3 指向 main `e2c0849`，Release Notes、部署步骤和演示账号已归档；个人总结 5 份齐全。
 
 
 ### 6.2 S4 Scrum 事件执行情况（2026-11-27 补记）
