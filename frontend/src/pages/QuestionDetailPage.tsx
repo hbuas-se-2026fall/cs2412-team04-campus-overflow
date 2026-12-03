@@ -216,8 +216,9 @@ export function QuestionDetailPage() {
                 comments={q.comments}
                 targetType="QUESTION"
                 targetId={q.id}
-                onDone={load}
+                onDone={() => load(false)}
                 canComment={!!me}
+                currentUser={me}
               />
             </div>
           </div>
@@ -236,14 +237,19 @@ export function QuestionDetailPage() {
             onAct={act}
             onReload={() => load(false)}
             onError={setError}
+            currentUser={me}
           />
         ))}
 
-        {q.acceptedAnswerId != null ? (
-          <p className="muted">该问题已采纳回答，已停止接收新回答。</p>
-        ) : me ? (
+        {me ? (
           <section className="answer-form">
             <h3>写回答</h3>
+            {/* 审计要求：问题已采纳后，再回答不会被采纳，必须提前告知，避免白写 */}
+            {q.acceptedAnswerId != null && (
+              <p className="muted notice">
+                该问题已采纳答案，<b>新回答不再被采纳</b>；仍可补充说明或评论。
+              </p>
+            )}
             <textarea
               rows={8}
               value={draft}
@@ -366,6 +372,7 @@ function AnswerBlock({
   onAct,
   onReload,
   onError,
+  currentUser,
 }: {
   answer: Answer;
   question: QuestionDetail;
@@ -375,6 +382,7 @@ function AnswerBlock({
   onAct: (fn: () => Promise<unknown>) => Promise<void>;
   onReload: () => void;
   onError: (message: string) => void;
+  currentUser: { id: number; role: string } | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(answer.body);
@@ -473,6 +481,7 @@ function AnswerBlock({
           targetId={answer.id}
           onDone={onReload}
           canComment={canVote}
+          currentUser={currentUser}
         />
       </div>
     </div>
@@ -485,34 +494,23 @@ function CommentList({
   targetId,
   onDone,
   canComment,
+  currentUser,
 }: {
   comments: Comment[];
   targetType: 'QUESTION' | 'ANSWER';
   targetId: number;
   onDone: () => void;
   canComment: boolean;
+  /** 当前登录用户；用于按「作者或管理员」显隐删除按钮（后端仍会再校验） */
+  currentUser: { id: number; role: string } | null;
 }) {
+  const canDelete = (authorId: number) =>
+    Boolean(currentUser && (currentUser.id === authorId || currentUser.role === 'ADMIN'));
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [error, setError] = useState('');
-  const { me } = useAuth();
-
-  const canDelete = (comment: Comment) =>
-    Boolean(me && (me.id === comment.author.id || me.role === 'ADMIN'));
-
-  const remove = async (comment: Comment) => {
-    const extra = comment.parentId ? '' : '顶层评论会同时删除其下回复。';
-    if (!confirmDestructive(`确定删除这条评论？${extra}`)) return;
-    try {
-      await api.deleteComment(comment.id);
-      setError('');
-      onDone();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
 
   const submit = async (parentId?: number) => {
     try {
@@ -525,6 +523,22 @@ function CommentList({
         setReplyText('');
         setReplyTo(null);
       }
+      setError('');
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  /**
+   * 删除评论（后端 DELETE /v1/comments/{id}）：只允许作者或管理员，删顶层会级联删回复。
+   * 权限由后端判；前端仅按同一规则显隐按钮，避免人人都点一次 403。
+   */
+  const remove = async (id: number, hasReplies: boolean) => {
+    const tip = hasReplies ? '删除顶层评论会同时删除它下面的回复，确定吗？' : '确定删除这条评论吗？';
+    if (!confirmDestructive(tip)) return;
+    try {
+      await api.deleteComment(id);
       setError('');
       onDone();
     } catch (e) {
@@ -548,8 +562,8 @@ function CommentList({
                 回复
               </button>
             )}
-            {canDelete(c) && (
-              <button className="link danger" onClick={() => void remove(c)}>
+            {canDelete(c.author.id) && (
+              <button className="link danger" onClick={() => void remove(c.id, repliesOf(c.id).length > 0)}>
                 删除
               </button>
             )}
@@ -558,8 +572,8 @@ function CommentList({
             <div className="comment reply" key={r.id}>
               <span>{highlightMentions(r.body)}</span>
               <span className="muted"> — {r.author.displayName}</span>
-              {canDelete(r) && (
-                <button className="link danger" onClick={() => void remove(r)}>
+              {canDelete(r.author.id) && (
+                <button className="link danger" onClick={() => void remove(r.id, false)}>
                   删除
                 </button>
               )}

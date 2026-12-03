@@ -18,6 +18,7 @@ import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -78,7 +79,7 @@ public class CourseController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "移除课程成员（课程教师/管理员；课程教师需先改派）")
+    @Operation(summary = "退出课程（本人）或移除成员（课程教师/管理员）；课程教师行受 ID-1015 保护")
     @DeleteMapping("/{courseId}/members/{userId}")
     public ResponseEntity<Void> removeMember(@Parameter(hidden = true) Actor actor, @PathVariable long courseId,
                                              @PathVariable long userId) {
@@ -86,27 +87,9 @@ public class CourseController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "退出课程（课程教师需先改派）")
-    @DeleteMapping("/{courseId}/membership")
-    public ResponseEntity<Void> leave(@Parameter(hidden = true) Actor actor, @PathVariable long courseId) {
-        courses.leave(actor, courseId);
-        return ResponseEntity.noContent().build();
-    }
-
-    @Operation(summary = "改派课程教师（仅管理员；同步 teacher_id）")
-    @PutMapping("/{courseId}/teacher")
-    public ResponseEntity<Void> transferTeacher(@Parameter(hidden = true) Actor actor, @PathVariable long courseId,
-                                                @Valid @RequestBody TransferTeacherRequest req) {
-        courses.transferTeacher(actor, courseId, req.userId());
-        return ResponseEntity.noContent().build();
-    }
-
     public record CreateCourseRequest(@NotBlank String code, @NotBlank String name, @NotBlank String term) {
     }
 
     public record AssignRoleRequest(@NotNull CourseRole role) {
-    }
-
-    public record TransferTeacherRequest(@NotNull Long userId) {
     }
 }

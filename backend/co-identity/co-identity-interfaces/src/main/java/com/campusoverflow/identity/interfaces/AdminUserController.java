@@ -78,13 +78,6 @@ public class AdminUserController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "重新启用账号")
-    @PutMapping("/{userId}/enable")
-    public ResponseEntity<Void> enable(@Parameter(hidden = true) Actor actor, @PathVariable long userId) {
-        admin.enable(actor, userId);
-        return ResponseEntity.noContent().build();
-    }
-
     /**
      * 审计 AUTH-04：email 只校验 {@code @NotBlank}，与注册 DTO / 领域 {@code checkEmail} 的 100 字符上限不一致，
      * 超长邮箱会穿透到领域层才被拒。此处补 {@code @Size(max = 100)} 与之对齐（接口层即返回 400）。

@@ -88,9 +88,9 @@
 | Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | 记录为已知限制；建议全学期 rebuild + 独立锁，本次未改 | 已知限制 |
 | Q-65 | 中 | 浏览量刷新锁 TTL 到期后，另一实例可把同一 FLUSHING 批次合并重放；A 的 DB 事务若 10 分钟后才提交会双计 | 需故障注入 IT；建议事务超时 < 锁 TTL 或恢复时保留原 batch id，本次未改 | 已知限制（待故障注入） |
 | Q-66 | 低 | 回答/评论删除后已有通知不清（问题删除已清）；评论删除没有事件 | 记录为已知限制；要修需通知存 targetId 并补评论删除事件 | 已知限制 |
-| Q-67 | 低 | 学生被提升为 TEACHER/TA 不补 1000 悬赏积分；课程级 TA 无积分 | **PO 决策（2026-11-29）：晋升补发一次/每用户每角色**——新增 `UserRoleChangedEvent`（identity-api）+ `AdminUserService.changeRole` 发布 + `ReputationEventHandlers.on(UserRoleChangedEvent)` 按 initialPoints 幂等补发（持久化 marker `role-promotion-points:{userId}:{role}` 防升降级刷分）；课程 TA 管理权仅对全局 TA/TEACHER 生效（canManageCourse 全局门禁） | 已修复（PR 待合并） |
+| Q-67 | 低 | 学生被提升为 TEACHER/TA 不补 1000 悬赏积分；课程级 TA 无积分 | **PO 决策（2026-11-29）：晋升补发一次/每用户每角色**——新增 `UserRoleChangedEvent`（identity-api）+ `AdminUserService.changeRole` 发布 + `ReputationEventHandlers.on(UserRoleChangedEvent)` 按 initialPoints 幂等补发（持久化 marker `role-promotion-points:{userId}:{role}` 防升降级刷分）；课程 TA 管理权仅对全局 TA/TEACHER 生效（canManageCourse 全局门禁）；**课程角色语义闭环（2026-11-29 二轮）**：`assignRole` 给全局 STUDENT 授予课程管理角色直接拒绝（新错误码 ID-1014，写入 docs/错误码.md），杜绝「不能管理、也不能撤销」的静默角色 | 已修复（PR #270） |
 | Q-72 | 高 | 管理员降级教师后课程权限未撤销：`changeRole` 只改 `id_user.role`+撤会话，`canManageCourse` 仍读课程成员表 TEACHER 行——被降级教师重新登录仍可改/删题、采纳/认证、发悬赏 | `IdentityApiImpl.canManageCourse` 增加全局角色门禁：管理须 ADMIN 或（全局 TEACHER/TA + 成员行 canManage）；`CourseService.assignRole` 创建人须当前仍是全局 TEACHER | 已修复（PR 待合并） |
-| Q-73 | 中 | 被降级教师的课程成员 TEACHER 行无法移除/降级（`CourseMember.changeRole` ID-1013 不变量 + 无移除接口），课程无法改派教师；权限已由 Q-72 读取门禁兜底 | 登记 tech-debt：管理员可移除/降级课程教师（领域方法+接口+数据清理） | 已登记 tech-debt |
+| Q-73 | 中 | 被降级教师的课程成员 TEACHER 行无法移除/降级（`CourseMember.changeRole` ID-1013 不变量 + 无移除接口），课程无法改派教师；权限已由 Q-72 读取门禁兜底 | 已实现 ADMIN 改派通道 + **课程成员生命周期接口**（2026-11-29）：`DELETE /api/v1/courses/{id}/members/{userId}`（本人退出/教师与 ADMIN 移除）、`CourseService.removeMember`、`CourseRepository.deleteMember`；课程 TEACHER 行受 ID-1015 保护（先改派后移除）；物理删行无须（退出/移除即删行）| 已修复（PR 待合并） |
 | Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | 净零账户缺失已修；其余记录为缺口 | 部分修复 |
 | Q-69 | 低 | `acceptedAt >= createdAt` 跨实例时钟偏差可能把合法采纳判旧；单实例 compose 不受影响 | 多实例部署需序列号/容忍窗口 | 已知限制（多实例） |
 | Q-70 | 低 | 首账户创建在单 outbox 线程下安全；多实例/调度池 >1 时 read-modify-overwrite 可覆盖注册发放的 1000 | 当前单实例设计；多实例需原子 upsert | 已知限制（多实例） |

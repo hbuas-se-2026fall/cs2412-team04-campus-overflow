@@ -1,253 +1,198 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api';
+import { useAuth } from '../../auth';
 import { errorMessage } from '../../errors';
 import { confirmDestructive } from '../../lib/confirm';
-import { useAuth } from '../../auth';
-import type { Course, CourseMember, CourseRole } from '../../types';
+import type { CourseMember, CourseRole } from '../../types';
 
-const ROLE_LABEL: Record<CourseRole, string> = {
-  STUDENT: '学生',
-  TA: '助教',
-  TEACHER: '教师',
-};
+/**
+ * 课程成员管理（教师 / 助教 / 管理员）：成员列表 + 任命改派。
+ *
+ * 后端契约：
+ *   GET    /v1/courses/{id}/members          → [{ userId, displayName, role }]
+ *   PUT    /v1/courses/{id}/members/{userId}  → 204（body: { role: STUDENT|TA|TEACHER }）
+ *   DELETE /v1/courses/{id}/members/{userId}  → 204（本人退出 / 教师或管理员移除）
+ * 权限由后端判定（非课程管理者返回 403），前端只做入口显隐。
+ */
 
-const ALL_ROLES: CourseRole[] = ['STUDENT', 'TA', 'TEACHER'];
+const ROLES: { value: CourseRole; label: string }[] = [
+  { value: 'STUDENT', label: '学生' },
+  { value: 'TA', label: '助教' },
+  { value: 'TEACHER', label: '教师' },
+];
 
-/** 教师/管理员课程管理：成员列表、角色调整、移除成员、管理员改派教师。 */
+const roleLabel = (role: CourseRole) => ROLES.find((r) => r.value === role)?.label ?? role;
+
 export function CourseManagePage() {
-  const { courseId: rawCourseId } = useParams();
-  const courseId = Number(rawCourseId);
+  const { id } = useParams();
   const { me } = useAuth();
-  const [course, setCourse] = useState<Course | null>(null);
+  const parsed = Number(id);
+  const courseId = Number.isInteger(parsed) && parsed > 0 ? parsed : Number.NaN;
+
   const [members, setMembers] = useState<CourseMember[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [transferId, setTransferId] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+  const canRemove = me?.role === 'ADMIN' || me?.role === 'TEACHER';
 
-  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
-
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!Number.isFinite(courseId)) {
-      setError('课程编号不合法');
+      setError('课程不存在');
       return;
     }
-    let active = true;
-    setCourse(null);
     setMembers(null);
     setError('');
-    Promise.all([api.courses(), api.courseMembers(courseId)])
-      .then(([allCourses, memberList]) => {
-        if (!active) return;
-        const found = allCourses.find((item) => item.id === courseId) ?? null;
-        if (!found) {
-          setError('课程不存在或已被删除');
-          return;
-        }
-        setCourse(found);
-        setMembers(memberList);
-      })
-      .catch((e: unknown) => {
-        if (active) setError(errorMessage(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [courseId, reloadKey]);
+    api
+      .courseMembers(courseId)
+      .then(setMembers)
+      .catch((e: unknown) => setError(errorMessage(e)));
+  }, [courseId]);
 
-  const isAdmin = me?.role === 'ADMIN';
-  const canManage = isAdmin || (me?.role === 'TEACHER' && course?.myRole === 'TEACHER');
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const changeRole = async (member: CourseMember, role: CourseRole) => {
+  const assign = async (member: CourseMember, role: CourseRole) => {
+    if (role === member.role) return;
+    setSavingId(member.userId);
     setNotice('');
     setError('');
     try {
       await api.assignCourseRole(courseId, member.userId, role);
-      setNotice(`已将 ${member.displayName} 的课程角色改为${ROLE_LABEL[role]}`);
-      reload();
+      setNotice(`已将 ${member.displayName} 设为${roleLabel(role)}`);
+      // 就地更新，避免整表重载闪烁
+      setMembers((prev) => prev?.map((m) => (m.userId === member.userId ? { ...m, role } : m)) ?? prev);
     } catch (e: unknown) {
       setError(errorMessage(e));
+    } finally {
+      setSavingId(null);
     }
   };
 
-  const removeMember = async (member: CourseMember) => {
-    if (!confirmDestructive(`确认将 ${member.displayName} 移出课程？`)) return;
+  const remove = async (member: CourseMember) => {
+    if (!confirmDestructive(`确认将 ${member.displayName} 移出这门课程？`)) return;
+    setRemovingId(member.userId);
     setNotice('');
     setError('');
     try {
       await api.removeCourseMember(courseId, member.userId);
-      setNotice(`已移除 ${member.displayName}`);
-      reload();
+      setNotice(`已将 ${member.displayName} 移出课程`);
+      setMembers((prev) => prev?.filter((m) => m.userId !== member.userId) ?? prev);
     } catch (e: unknown) {
       setError(errorMessage(e));
-    }
-  };
-
-  const transferTeacher = async () => {
-    const userId = Number(transferId);
-    if (!Number.isFinite(userId) || userId <= 0) {
-      setError('请选择要改派为教师的成员');
-      return;
-    }
-    if (!confirmDestructive('确认改派课程教师？原教师会被降为课程学生。')) return;
-    setNotice('');
-    setError('');
-    try {
-      await api.transferCourseTeacher(courseId, userId);
-      setNotice('课程教师已改派');
-      setTransferId('');
-      reload();
-    } catch (e: unknown) {
-      setError(errorMessage(e));
+    } finally {
+      setRemovingId(null);
     }
   };
 
   return (
     <div className="form-page">
       <div className="page-head">
-        <h1>管理课程</h1>
-        <Link to="/courses/mine">返回我的课程 →</Link>
+        <h1>课程成员管理</h1>
+        <Link to="/courses">返回课程列表 →</Link>
       </div>
 
-      {error && <p className="error">{error}</p>}
       {notice && <p className="ok">{notice}</p>}
-      {!error && (!course || !members) && <p className="muted">加载中…</p>}
-
-      {course && members && (
-        <>
-          <p className="muted">
-            {course.code} {course.name} · {course.term} · 当前教师 {course.teacherName}
-          </p>
-
-          {!canManage && (
-            <div className="empty">
-              <p className="muted">只有课程教师或管理员可以管理课程成员。</p>
-            </div>
-          )}
-
-          {canManage && (
-            <>
-              {isAdmin && (
-                <div className="card" style={{ marginBottom: '1rem' }}>
-                  <h2>改派课程教师</h2>
-                  <p className="muted">
-                    目标必须是已加入课程的全局 TEACHER/ADMIN；改派后原教师会降为课程学生。
-                  </p>
-                  <select value={transferId} onChange={(e) => setTransferId(e.target.value)}>
-                    <option value="">选择成员</option>
-                    {members
-                      .filter((member) => member.userId !== course.teacherId)
-                      .map((member) => (
-                        <option key={member.userId} value={member.userId}>
-                          {member.displayName}（{ROLE_LABEL[member.role]}）
-                        </option>
-                      ))}
-                  </select>
-                  <button className="primary" onClick={transferTeacher} disabled={!transferId}>
-                    改派教师
-                  </button>
-                </div>
-              )}
-
-              <div className="table-wrap">
-                <table className="board admin-table">
-                  <thead>
-                    <tr>
-                      <th>姓名</th>
-                      <th>课程角色</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {members.map((member) => {
-                      const isCurrentTeacher = member.userId === course.teacherId;
-                      return (
-                        <MemberRow
-                          key={member.userId}
-                          member={member}
-                          isCurrentTeacher={isCurrentTeacher}
-                          onChangeRole={changeRole}
-                          onRemove={removeMember}
-                        />
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </>
+      {error && (
+        <div>
+          <p className="error">加载失败：{error}</p>
+          <button onClick={load}>重试</button>
+        </div>
       )}
+
+      {!error && members === null && <p className="muted">成员加载中…</p>}
+
+      {!error && members !== null && members.length === 0 && (
+        <div className="empty">
+          <p className="muted">这门课程还没有成员。</p>
+          <p className="muted">学生可自行在课程页加入；助教/教师需要在这里任命。</p>
+        </div>
+      )}
+
+      {!error && members !== null && members.length > 0 && (
+        <table className="board">
+          <thead>
+            <tr>
+              <th>成员</th>
+              <th>当前角色</th>
+              <th>任命 / 移除</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((m) => (
+              <MemberRow
+                key={m.userId}
+                member={m}
+                saving={savingId === m.userId}
+                removing={removingId === m.userId}
+                canRemove={canRemove}
+                onAssign={(role) => void assign(m, role)}
+                onRemove={() => void remove(m)}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <p className="muted">
+        说明：助教/教师可在课程内认证回答、发起悬赏；改派会立即生效，但不影响该成员已有的回答与评论。
+      </p>
     </div>
   );
 }
 
 function MemberRow({
   member,
-  isCurrentTeacher,
-  onChangeRole,
+  saving,
+  removing,
+  canRemove,
+  onAssign,
   onRemove,
 }: {
   member: CourseMember;
-  isCurrentTeacher: boolean;
-  onChangeRole: (member: CourseMember, role: CourseRole) => Promise<void>;
-  onRemove: (member: CourseMember) => Promise<void>;
+  saving: boolean;
+  removing: boolean;
+  canRemove: boolean;
+  onAssign: (role: CourseRole) => void;
+  onRemove: () => void;
 }) {
   const [role, setRole] = useState<CourseRole>(member.role);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setRole(member.role);
-  }, [member.role]);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await action();
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => setRole(member.role), [member.role]);
 
   return (
     <tr>
+      <td>{member.displayName}</td>
+      <td>{roleLabel(member.role)}</td>
       <td>
-        {member.displayName}
-        {isCurrentTeacher && <span className="muted">（当前教师）</span>}
-      </td>
-      <td>
-        {isCurrentTeacher ? (
-          <span>{ROLE_LABEL[member.role]}</span>
-        ) : (
+        <div className="admin-actions">
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as CourseRole)}
-            disabled={busy}
+            disabled={saving}
             aria-label={`${member.displayName} 的课程角色`}
           >
-            {ALL_ROLES.map((item) => (
-              <option key={item} value={item}>
-                {ROLE_LABEL[item]}
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
               </option>
             ))}
           </select>
-        )}
-      </td>
-      <td>
-        {!isCurrentTeacher && (
-          <>
-            <button
-              disabled={busy || role === member.role}
-              onClick={() => void run(() => onChangeRole(member, role))}
-            >
-              改角色
+          <button
+            className="primary"
+            disabled={saving || removing || role === member.role}
+            onClick={() => onAssign(role)}
+          >
+            {saving ? '保存中…' : '任命'}
+          </button>
+          {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派 */}
+          {canRemove && member.role !== 'TEACHER' && (
+            <button className="danger" disabled={saving || removing} onClick={onRemove}>
+              {removing ? '移除中…' : '移除'}
             </button>
-            <button className="danger" disabled={busy} onClick={() => void run(() => onRemove(member))}>
-              移除
-            </button>
-          </>
-        )}
+          )}
+        </div>
       </td>
     </tr>
   );

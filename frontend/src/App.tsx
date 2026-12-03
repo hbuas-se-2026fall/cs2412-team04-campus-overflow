@@ -13,8 +13,8 @@ import { ReputationPage } from './pages/ReputationPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { SearchPage } from './pages/SearchPage';
 import { CourseListPage } from './pages/courses/CourseListPage';
-import { CourseManagePage } from './pages/courses/CourseManagePage';
 import { MyCoursesPage } from './pages/courses/MyCoursesPage';
+import { CourseManagePage } from './pages/courses/CourseManagePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 
@@ -123,7 +123,7 @@ export function App() {
               }
             />
             <Route
-              path="/courses/:courseId/manage"
+              path="/courses/:id/manage"
               element={
                 <RequireAuth>
                   <CourseManagePage />

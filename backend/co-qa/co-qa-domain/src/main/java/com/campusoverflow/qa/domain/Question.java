@@ -140,9 +140,6 @@ public class Question {
 
     public void ensureOpenForAnswers() {
         ensureNotDeleted();
-        if (acceptedAnswerId != null) {
-            throw new BusinessRuleException("QA-1022", "问题已采纳回答，不能再回答");
-        }
     }
 
     private void ensureNotDeleted() {

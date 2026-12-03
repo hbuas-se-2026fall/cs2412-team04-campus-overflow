@@ -187,11 +187,11 @@ class QuestionTest {
         void askerCanAcceptAnAnswerOnce() {
             Question q = persistedQuestion();
             Answer a = persistedAnswer(q, OTHER.userId(), 50);
-            Answer b = persistedAnswer(q, 3, 51);
             q.accept(a, ASKER, false);
             assertThat(q.acceptedAnswerId()).isEqualTo(50L);
             assertThat(q.isAccepted(50)).isTrue();
 
+            Answer b = persistedAnswer(q, 3, 51);
             assertThatThrownBy(() -> q.accept(b, ASKER, false)).isInstanceOf(ConflictException.class);
         }
 

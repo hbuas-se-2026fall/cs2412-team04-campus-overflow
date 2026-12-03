@@ -47,6 +47,5 @@ public class CourseJpaEntity {
     public String getName() { return name; }
     public String getTerm() { return term; }
     public long getTeacherId() { return teacherId; }
-    public void setTeacherId(long teacherId) { this.teacherId = teacherId; }
     public Instant getCreatedAt() { return createdAt; }
 }

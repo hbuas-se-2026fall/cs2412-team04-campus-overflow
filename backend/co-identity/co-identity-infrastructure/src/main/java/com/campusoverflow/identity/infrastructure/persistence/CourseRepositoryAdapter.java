@@ -63,13 +63,8 @@ public class CourseRepositoryAdapter implements CourseRepository {
     }
 
     @Override
-    public void removeMember(long courseId, long userId) {
-        members.findByCourseIdAndUserId(courseId, userId).ifPresent(members::delete);
-    }
-
-    @Override
-    public void transferTeacher(long courseId, long newTeacherId) {
-        courses.findById(courseId).ifPresent(course -> course.setTeacherId(newTeacherId));
+    public void deleteMember(long courseId, long userId) {
+        members.deleteByCourseIdAndUserId(courseId, userId);
     }
 
     @Override

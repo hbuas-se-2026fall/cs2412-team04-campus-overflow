@@ -13,6 +13,7 @@ export interface Course {
 
 export type CourseRole = 'STUDENT' | 'TA' | 'TEACHER';
 
+/** 课程成员（后端 CourseMemberView）：userId + 昵称 + 课程内角色 */
 export interface CourseMember {
   userId: number;
   displayName: string;

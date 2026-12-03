@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { errorMessage } from '../../errors';
 import { useAuth } from '../../auth';
+import { errorMessage } from '../../errors';
 import { confirmDestructive } from '../../lib/confirm';
 import type { Course } from '../../types';
 
@@ -30,8 +30,6 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
   const [failed, setFailed] = useState(false);
 
   const joined = Boolean(course.myRole) || justJoined;
-  const canManage =
-    me?.role === 'ADMIN' || (me?.role === 'TEACHER' && course.myRole === 'TEACHER');
 
   const join = async () => {
     if (!authenticated) {
@@ -66,12 +64,18 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
   };
 
   const leave = async () => {
+    if (!me) {
+      navigate('/login');
+      return;
+    }
     if (!confirmDestructive(`确认退出《${course.name}》？退出后不能再查看课程内问题。`)) return;
     setLeaving(true);
     setMessage('');
     setFailed(false);
     try {
-      await api.leaveCourse(course.id);
+      await api.removeCourseMember(course.id, me.id);
+      setJustJoined(false);
+      setMessage(`已退出《${course.name}》`);
       onLeft(course.id);
     } catch (e) {
       setFailed(true);
@@ -111,9 +115,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
             加入后查看课程问题
           </button>
         )}
-        {canManage && (
-          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理课程</button>
+        {/* 教师/助教才有成员管理入口（后端对非管理者返回 403，这里只做入口显隐） */}
+        {(course.myRole === 'TEACHER' || course.myRole === 'TA') && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理成员</button>
         )}
+        {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派；这里不显示退出按钮 */}
         {joined && course.myRole !== 'TEACHER' && (
           <button className="danger" onClick={leave} disabled={leaving}>
             {leaving ? '退出中…' : '退出课程'}

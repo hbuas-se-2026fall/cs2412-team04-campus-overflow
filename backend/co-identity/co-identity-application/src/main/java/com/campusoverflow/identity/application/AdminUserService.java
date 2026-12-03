@@ -104,15 +104,6 @@ public class AdminUserService {
         audit.record("DISABLE_USER", actor.userId(), "USER", String.valueOf(userId), null);
     }
 
-    /** 重新启用账号；禁用时旧会话已撤销，启用后需重新登录。 */
-    @Transactional
-    public void enable(Actor actor, long userId) {
-        User user = load(userId);
-        user.enable(actor);
-        users.save(user);
-        audit.record("ENABLE_USER", actor.userId(), "USER", String.valueOf(userId), null);
-    }
-
     private User load(long userId) {
         return users.findById(userId).orElseThrow(() -> new NotFoundException("ID-4001", "用户不存在"));
     }

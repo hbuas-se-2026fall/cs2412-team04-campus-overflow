@@ -95,18 +95,6 @@ class AnswerAndVoteServiceTest {
     }
 
     @Test
-    @DisplayName("已采纳问题不再接收新回答，避免永远无法被采纳的死路回答")
-    void acceptedQuestionRejectsNewAnswers() {
-        long acceptedId = answerService.submit(hong, questionId, "这条回答先被采纳，随后问题应关闭回答入口。");
-        answerService.accept(ming, questionId, acceptedId);
-
-        assertThatThrownBy(() -> answerService.submit(hong, questionId,
-                "这条回答在采纳之后提交，应该被 QA-1022 拒绝。"))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("不能再回答");
-    }
-
-    @Test
     @DisplayName("管理者删除已采纳回答后释放采纳关系，问题可以重新采纳")
     void deletingAcceptedAnswerReleasesQuestionAcceptance() {
         long answerId = answerService.submit(hong, questionId, "关键在于黑高这个不变量，仅靠变色无法调整。");
@@ -148,8 +136,7 @@ class AnswerAndVoteServiceTest {
         answerService.accept(ming, questionId, answerId);
         answerService.delete(new Actor(9, "王老师", Role.TEACHER), answerId);
 
-        // submit 也锁问题行（1），accept/delete 各一次（2）
-        assertThat(questions.lockedLoads).isEqualTo(3);
+        assertThat(questions.lockedLoads).isEqualTo(2);
         assertThat(questions.findById(questionId).orElseThrow().acceptedAnswerId()).isNull();
     }
 
@@ -179,8 +166,8 @@ class AnswerAndVoteServiceTest {
         assertThat(voteEvents).hasSize(2);
         assertThat(voteEvents.get(1).oldValue()).isEqualTo(1);
         assertThat(voteEvents.get(1).newValue()).isEqualTo(-1);
-        // submit 锁问题行（1）+ 每次投票（含首次）锁问题行（3），首票并发不会同时插入。
-        assertThat(questions.lockedLoads).isEqualTo(4);
+        // 每次投票（含首次）都先锁问题行，首票并发不会同时插入。
+        assertThat(questions.lockedLoads).isEqualTo(3);
     }
 
     @Test
