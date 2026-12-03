@@ -6,6 +6,7 @@ import com.campusoverflow.identity.domain.CourseRepository;
 import com.campusoverflow.identity.domain.CourseRole;
 import com.campusoverflow.identity.domain.User;
 import com.campusoverflow.identity.domain.UserRepository;
+import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.NotFoundException;
@@ -53,19 +54,79 @@ public class CourseService {
         courses.saveMember(CourseMember.student(courseId, actor.userId(), clock.instant()));
     }
 
-    /** 课程教师或管理员调整成员角色（例如任命助教）。创建人还须当前仍是全局 TEACHER——
-     * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。 */
+    /** 课程教师或管理员调整成员角色（例如任命助教）。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
         Course course = loadCourse(courseId);
-        if (!actor.isAdmin()
-                && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
-            throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以调整成员角色");
-        }
+        requireCourseTeacherManager(actor, course);
         CourseMember member = courses.findMember(courseId, userId)
                 .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
-        member.changeRole(role);
+        if (role.canManage()) {
+            User target = users.findById(userId)
+                    .orElseThrow(() -> new NotFoundException("ID-4001", "用户不存在"));
+            if (target.role() == Role.STUDENT) {
+                throw new BusinessRuleException("ID-1014",
+                        "目标用户全局角色为 STUDENT，不能授予课程管理角色（先提升其全局角色）");
+            }
+        }
+        if (actor.isAdmin() && member.role() == CourseRole.TEACHER) {
+            member.adminChangeRole(role);
+        } else {
+            member.changeRole(role);
+        }
         courses.saveMember(member);
+    }
+
+    /** 管理员改派课程教师：同步 teacher_id、旧教师降级、新教师升为课程 TEACHER。 */
+    @Transactional
+    public void transferTeacher(Actor actor, long courseId, long newTeacherId) {
+        if (!actor.isAdmin()) {
+            throw new ForbiddenException("ID-3004", "只有管理员可以改派课程教师");
+        }
+        Course course = loadCourse(courseId);
+        if (course.teacherId() == newTeacherId) {
+            throw new ConflictException("ID-2008", "该用户已经是当前课程教师");
+        }
+        User target = users.findById(newTeacherId)
+                .orElseThrow(() -> new NotFoundException("ID-4001", "用户不存在"));
+        if (target.role() != Role.TEACHER && target.role() != Role.ADMIN) {
+            throw new BusinessRuleException("ID-1015", "课程教师必须由全局 TEACHER/ADMIN 担任");
+        }
+        CourseMember newTeacher = courses.findMember(courseId, newTeacherId)
+                .orElseThrow(() -> new NotFoundException("ID-4003", "目标用户不是课程成员，请先加入课程"));
+        CourseMember oldTeacher = courses.findMember(courseId, course.teacherId()).orElse(null);
+        if (oldTeacher != null) {
+            oldTeacher.adminChangeRole(CourseRole.STUDENT);
+            courses.saveMember(oldTeacher);
+        }
+        if (newTeacher.role() != CourseRole.TEACHER) {
+            newTeacher.adminChangeRole(CourseRole.TEACHER);
+        }
+        courses.saveMember(newTeacher);
+        courses.transferTeacher(courseId, newTeacherId);
+    }
+
+    /** 移除课程成员；课程教师不能直接移除，需先由管理员改派。 */
+    @Transactional
+    public void removeMember(Actor actor, long courseId, long userId) {
+        Course course = loadCourse(courseId);
+        requireCourseTeacherManager(actor, course);
+        requireMember(courseId, userId);
+        if (course.teacherId() == userId) {
+            throw new BusinessRuleException("ID-1008", "课程教师不能直接移除，请先改派课程教师");
+        }
+        courses.removeMember(courseId, userId);
+    }
+
+    /** 学生/助教退出课程；课程教师需先由管理员改派。 */
+    @Transactional
+    public void leave(Actor actor, long courseId) {
+        Course course = loadCourse(courseId);
+        requireMember(courseId, actor.userId());
+        if (course.teacherId() == actor.userId()) {
+            throw new BusinessRuleException("ID-1008", "课程教师不能退出，请先改派课程教师");
+        }
+        courses.removeMember(courseId, actor.userId());
     }
 
     @Transactional(readOnly = true)
@@ -109,5 +170,22 @@ public class CourseService {
 
     private Course loadCourse(long courseId) {
         return courses.findById(courseId).orElseThrow(() -> new NotFoundException("ID-4002", "课程不存在"));
+    }
+
+    private CourseMember requireMember(long courseId, long userId) {
+        return courses.findMember(courseId, userId)
+                .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
+    }
+
+    /** 只有 ADMIN，或当前仍是全局 TEACHER 且课程成员角色为 TEACHER 的课程教师可以管理成员。 */
+    private void requireCourseTeacherManager(Actor actor, Course course) {
+        if (actor.isAdmin()) {
+            return;
+        }
+        CourseMember manager = courses.findMember(course.id(), actor.userId()).orElse(null);
+        if (actor.role() != Role.TEACHER || course.teacherId() != actor.userId()
+                || manager == null || manager.role() != CourseRole.TEACHER) {
+            throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以调整成员角色");
+        }
     }
 }

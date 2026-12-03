@@ -16,6 +16,12 @@ public interface CourseRepository {
 
     CourseMember saveMember(CourseMember member);
 
+    /** 移除课程成员关系。 */
+    void removeMember(long courseId, long userId);
+
+    /** 改派课程教师（只更新课程上的 teacher_id；成员角色由应用层同步）。 */
+    void transferTeacher(long courseId, long newTeacherId);
+
     List<CourseMember> findMembers(long courseId);
 
     List<CourseMember> findMembershipsOfUser(long userId);

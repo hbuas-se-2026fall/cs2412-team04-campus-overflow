@@ -39,6 +39,11 @@ public class CourseMember {
         this.role = Objects.requireNonNull(newRole);
     }
 
+    /** 管理员通道：允许降级/改派课程教师；调用方必须先校验 ADMIN。 */
+    public void adminChangeRole(CourseRole newRole) {
+        this.role = Objects.requireNonNull(newRole);
+    }
+
     public long courseId() { return courseId; }
     public long userId() { return userId; }
     public CourseRole role() { return role; }
