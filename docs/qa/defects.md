@@ -157,14 +157,14 @@
 
 | 编号 | 转入原因 |
 | --- | --- |
-| Q-33 | `REQUIRES_NEW` 代码已改，但 Spring+MySQL 脏账户 IT 未做 |
-| Q-35 | 标量投影代码已改，但投票删除交错 IT 未单独构造 |
-| Q-42 | Lua 合并代码已改，故障注入 IT 未做 |
-| Q-45 | 标签排序 UPSERT 代码已改，MySQL 并发死锁验证未做 |
-| Q-56 | `READ_COMMITTED` 代码已改，MySQL/缓存交错 IT 未做 |
-| Q-59 | 结算顺序代码已改，Spring+MySQL 脏账户 IT 未做 |
-| Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展 |
-| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理 |
+| Q-33 | `REQUIRES_NEW` 代码已改，但 Spring+MySQL 脏账户 IT 未做；跟踪 [#282](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/282) |
+| Q-35 | 标量投影代码已改，但投票删除交错 IT 未单独构造；跟踪 [#283](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/283) |
+| Q-42 | Lua 合并代码已改，故障注入 IT 未做；跟踪 [#284](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/284) |
+| Q-45 | 标签排序 UPSERT 代码已改，MySQL 并发死锁验证未做；跟踪 [#285](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/285) |
+| Q-56 | `READ_COMMITTED` 代码已改，MySQL/缓存交错 IT 未做；跟踪 [#286](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/286) |
+| Q-59 | 结算顺序代码已改，Spring+MySQL 脏账户 IT 未做；跟踪 [#287](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/287) |
+| Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展；跟踪 [#288](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/288) |
+| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
 
 ### 3.4 本轮测试证据
 
