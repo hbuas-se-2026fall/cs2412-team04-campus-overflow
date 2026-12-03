@@ -132,6 +132,9 @@ export const api = {
   /** 任命/改派课程内角色（助教/教师/学生） */
   assignCourseRole: (courseId: number, userId: number, role: CourseRole) =>
     request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
+  /** 退出课程（本人）或移除成员（课程教师/管理员）；课程 TEACHER 行由后端 ID-1015 保护 */
+  removeCourseMember: (courseId: number, userId: number) =>
+    request<void>('DELETE', `/v1/courses/${courseId}/members/${userId}`),
 
   search: (
     q: string,

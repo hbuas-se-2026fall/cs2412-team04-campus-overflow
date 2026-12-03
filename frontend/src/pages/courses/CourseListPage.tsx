@@ -38,6 +38,11 @@ export function CourseListPage() {
     void refresh();
   };
 
+  const handleLeft = (courseId: number) => {
+    setCourses((prev) => prev?.map((c) => (c.id === courseId ? { ...c, myRole: null } : c)) ?? prev);
+    void refresh();
+  };
+
   return (
     <div className="form-page">
       <div className="page-head">
@@ -68,7 +73,13 @@ export function CourseListPage() {
       {!error && courses !== null && courses.length > 0 && (
         <ul className="course-list">
           {courses.map((c) => (
-            <CourseCard key={c.id} course={c} authenticated={Boolean(me)} onJoined={handleJoined} />
+            <CourseCard
+              key={c.id}
+              course={c}
+              authenticated={Boolean(me)}
+              onJoined={handleJoined}
+              onLeft={handleLeft}
+            />
           ))}
         </ul>
       )}

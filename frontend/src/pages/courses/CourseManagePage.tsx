@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api';
+import { useAuth } from '../../auth';
 import { errorMessage } from '../../errors';
+import { confirmDestructive } from '../../lib/confirm';
 import type { CourseMember, CourseRole } from '../../types';
 
 /**
  * 课程成员管理（教师 / 助教 / 管理员）：成员列表 + 任命改派。
  *
  * 后端契约：
- *   GET  /v1/courses/{id}/members              → [{ userId, displayName, role }]
- *   PUT  /v1/courses/{id}/members/{userId}      → 204（body: { role: STUDENT|TA|TEACHER }）
+ *   GET    /v1/courses/{id}/members          → [{ userId, displayName, role }]
+ *   PUT    /v1/courses/{id}/members/{userId}  → 204（body: { role: STUDENT|TA|TEACHER }）
+ *   DELETE /v1/courses/{id}/members/{userId}  → 204（本人退出 / 教师或管理员移除）
  * 权限由后端判定（非课程管理者返回 403），前端只做入口显隐。
  */
 
@@ -23,6 +26,7 @@ const roleLabel = (role: CourseRole) => ROLES.find((r) => r.value === role)?.lab
 
 export function CourseManagePage() {
   const { id } = useParams();
+  const { me } = useAuth();
   const parsed = Number(id);
   const courseId = Number.isInteger(parsed) && parsed > 0 ? parsed : Number.NaN;
 
@@ -30,6 +34,8 @@ export function CourseManagePage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+  const canRemove = me?.role === 'ADMIN' || me?.role === 'TEACHER';
 
   const load = useCallback(() => {
     if (!Number.isFinite(courseId)) {
@@ -65,6 +71,22 @@ export function CourseManagePage() {
     }
   };
 
+  const remove = async (member: CourseMember) => {
+    if (!confirmDestructive(`确认将 ${member.displayName} 移出这门课程？`)) return;
+    setRemovingId(member.userId);
+    setNotice('');
+    setError('');
+    try {
+      await api.removeCourseMember(courseId, member.userId);
+      setNotice(`已将 ${member.displayName} 移出课程`);
+      setMembers((prev) => prev?.filter((m) => m.userId !== member.userId) ?? prev);
+    } catch (e: unknown) {
+      setError(errorMessage(e));
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
   return (
     <div className="form-page">
       <div className="page-head">
@@ -95,7 +117,7 @@ export function CourseManagePage() {
             <tr>
               <th>成员</th>
               <th>当前角色</th>
-              <th>任命 / 改派</th>
+              <th>任命 / 移除</th>
             </tr>
           </thead>
           <tbody>
@@ -104,7 +126,10 @@ export function CourseManagePage() {
                 key={m.userId}
                 member={m}
                 saving={savingId === m.userId}
+                removing={removingId === m.userId}
+                canRemove={canRemove}
                 onAssign={(role) => void assign(m, role)}
+                onRemove={() => void remove(m)}
               />
             ))}
           </tbody>
@@ -121,11 +146,17 @@ export function CourseManagePage() {
 function MemberRow({
   member,
   saving,
+  removing,
+  canRemove,
   onAssign,
+  onRemove,
 }: {
   member: CourseMember;
   saving: boolean;
+  removing: boolean;
+  canRemove: boolean;
   onAssign: (role: CourseRole) => void;
+  onRemove: () => void;
 }) {
   const [role, setRole] = useState<CourseRole>(member.role);
   useEffect(() => setRole(member.role), [member.role]);
@@ -150,11 +181,17 @@ function MemberRow({
           </select>
           <button
             className="primary"
-            disabled={saving || role === member.role}
+            disabled={saving || removing || role === member.role}
             onClick={() => onAssign(role)}
           >
             {saving ? '保存中…' : '任命'}
           </button>
+          {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派 */}
+          {canRemove && member.role !== 'TEACHER' && (
+            <button className="danger" disabled={saving || removing} onClick={onRemove}>
+              {removing ? '移除中…' : '移除'}
+            </button>
+          )}
         </div>
       </td>
     </tr>
