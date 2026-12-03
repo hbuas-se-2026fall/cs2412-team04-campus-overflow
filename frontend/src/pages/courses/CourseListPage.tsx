@@ -39,9 +39,7 @@ export function CourseListPage() {
   };
 
   const handleLeft = (courseId: number) => {
-    setCourses(
-      (prev) => prev?.map((c) => (c.id === courseId ? { ...c, myRole: null } : c)) ?? prev,
-    );
+    setCourses((prev) => prev?.map((c) => (c.id === courseId ? { ...c, myRole: null } : c)) ?? prev);
     void refresh();
   };
 
