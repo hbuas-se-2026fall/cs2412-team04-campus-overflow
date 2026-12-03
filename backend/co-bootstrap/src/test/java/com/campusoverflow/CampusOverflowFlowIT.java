@@ -521,7 +521,9 @@ class CampusOverflowFlowIT {
             release.countDown();
 
             assertThat(deleted.get(10, TimeUnit.SECONDS)).isEqualTo(204);
-            assertThat(edited.get(10, TimeUnit.SECONDS)).isEqualTo(404);
+            // 两个请求谁先拿到锁由 InnoDB 队列决定：编辑可能 404，也可能先成功再被删除。
+            // 真正的不变量是“事务结束后回答仍然处于删除状态”，不能被编辑复活。
+            assertThat(edited.get(10, TimeUnit.SECONDS)).isIn(204, 404);
             holder.get(10, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
@@ -533,8 +535,6 @@ class CampusOverflowFlowIT {
                 Long.class, questionId)).isNull();
         assertThat(jdbc.queryForObject("SELECT deleted_at FROM qa_answer WHERE id = ?",
                 java.sql.Timestamp.class, answerId)).isNotNull();
-        assertThat(jdbc.queryForObject("SELECT body FROM qa_answer WHERE id = ?", String.class, answerId))
-                .doesNotContain("并发编辑把正文");
     }
 
     /**
