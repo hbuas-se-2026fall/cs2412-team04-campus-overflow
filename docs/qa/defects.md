@@ -85,8 +85,8 @@
 | Q-61 | 中 | 投影防御：晚到的 QuestionPosted 可把已删除问题重新插入搜索；编辑遇到缺失投影会静默丢失 | QuestionPosted 先查 Q&A 未删除；`updateText` 返回影响行数，0 行时用编辑事件+Q&A 信息重建 | 已修复（乱序根因在 OutboxRelay，跨模块） |
 | Q-62 | 低 | P4 按 `link` 删通知无索引，问题删除时全表扫描并持有大量 next-key lock | 新增 `V202611270002__notification_link_index.sql` | 已修复 |
 | Q-63 | 中 | P4 初始积分迁移把所有非零账户标记为“已发”；若账户是懒创建且注册事件仍在死信/待重放，会永久少 1000 | 迁移已合入；2026-11-27 在真实 MySQL 执行核对：非零账户缺 marker 0 条，8 个账户均有 marker（见下方记录）。仅覆盖本地 demo 库，生产历史快照不可得 | 已核对（本地真实 MySQL，2026-11-27） |
-| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | 记录为已知限制；建议全学期 rebuild + 独立锁，本次未改 | 已知限制 |
-| Q-65 | 中 | 浏览量刷新锁 TTL 到期后，另一实例可把同一 FLUSHING 批次合并重放；A 的 DB 事务若 10 分钟后才提交会双计 | 需故障注入 IT；建议事务超时 < 锁 TTL 或恢复时保留原 batch id，本次未改 | 已知限制（待故障注入） |
+| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | PO v1.0.3 决策：当前单实例可接受，v1.1 引入多实例前补全量 rebuild、独立锁与一致性测试，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | v1.1 延后 |
+| Q-65 | 中 | 浏览量刷新锁 TTL 到期后，另一实例可把同一 FLUSHING 批次合并重放；A 的 DB 事务若 10 分钟后才提交会双计 | PO v1.0.3 决策：当前单实例可接受，v1.1 多实例前补故障注入 IT，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | v1.1 延后 |
 | Q-66 | 低 | 回答/评论删除后已有通知不清（问题删除已清）；评论删除没有事件 | 记录为已知限制；要修需通知存 targetId 并补评论删除事件 | 已知限制 |
 | Q-67 | 低 | 学生被提升为 TEACHER/TA 不补 1000 悬赏积分；课程级 TA 无积分 | **PO 决策（2026-11-29）：晋升补发一次/每用户每角色**——新增 `UserRoleChangedEvent`（identity-api）+ `AdminUserService.changeRole` 发布 + `ReputationEventHandlers.on(UserRoleChangedEvent)` 按 initialPoints 幂等补发（持久化 marker `role-promotion-points:{userId}:{role}` 防升降级刷分）；课程 TA 管理权仅对全局 TA/TEACHER 生效（canManageCourse 全局门禁）；**课程角色语义闭环（2026-11-29 二轮）**：`assignRole` 给全局 STUDENT 授予课程管理角色直接拒绝（新错误码 ID-1014，写入 docs/错误码.md），杜绝「不能管理、也不能撤销」的静默角色 | 已修复（PR #270） |
 | Q-72 | 高 | 管理员降级教师后课程权限未撤销：`changeRole` 只改 `id_user.role`+撤会话，`canManageCourse` 仍读课程成员表 TEACHER 行——被降级教师重新登录仍可改/删题、采纳/认证、发悬赏 | `IdentityApiImpl.canManageCourse` 增加全局角色门禁：管理须 ADMIN 或（全局 TEACHER/TA + 成员行 canManage）；`CourseService.assignRole` 创建人须当前仍是全局 TEACHER | 已修复（PR 待合并） |
@@ -109,4 +109,4 @@
 > -- VALUES (CONCAT('initial-points:', ?), 'reputation-initial-points', NOW(6));
 > ```
 
-> 剩余未关闭：Q-03/Q-07/Q-10/Q-11/Q-25/Q-27/Q-29/Q-30/Q-31/Q-33/Q-34/Q-35/Q-37/Q-38/Q-39/Q-42/Q-45/Q-46/Q-53/Q-54/Q-55/Q-56/Q-57/Q-59 的真实 MySQL/多实例/故障注入验证、Q-20 的 CI Testcontainers、Q-64/Q-65/Q-66/Q-67/Q-68/Q-69/Q-70 的已知限制；这些不在本分支伪称完成。
+> 剩余未关闭：Q-03/Q-07/Q-10/Q-11/Q-25/Q-27/Q-29/Q-30/Q-31/Q-33/Q-34/Q-35/Q-37/Q-38/Q-39/Q-42/Q-45/Q-46/Q-53/Q-54/Q-55/Q-56/Q-57/Q-59 的真实 MySQL/多实例/故障注入验证、Q-20 的 CI Testcontainers，以及 Q-64/Q-65/Q-66/Q-67/Q-68/Q-69/Q-70 的已知限制。Q-64/Q-65 已由 PO 明确转 v1.1；其余不宣称已修复。

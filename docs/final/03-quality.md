@@ -1,7 +1,7 @@
 # 3. 质量证据
 
 > 答辩口径：先给结论（CI 门禁以最终 HEAD 为准、本地单测/覆盖率/冒烟可跑；**Sonar baseline `3750111` PASSED，当前 HEAD 待复扫**），再按需展开 CI 与报告。
-> 数据截至：2026-11-29（本地 `mvn verify` 含 Testcontainers + 四域覆盖率在 a823251 重采并通过 `check-domain-coverage`；最终 HEAD 的 GitHub Actions/Sonar 仍待补）。
+> 数据截至：v1.0.3/main `e2c0849`（2026-11-29）；本地 `mvn verify` 含 Testcontainers + 四域覆盖率已在 `a823251` 重采并通过 `check-domain-coverage`，最终发布提交的 GitHub Actions run `46236567089` 已成功。
 
 ## 3.1 CI 门禁（后端五阶段 + 前端 + 部署配置校验 + 镜像构建）（2026-11-29 W-87 补列）
 
@@ -91,8 +91,11 @@ BUG-003 于 2026-11-17 复核关闭：`main` 为 2 Approve + 后端/前端/容�
 - `v0.3.0` → `a4114dc`（main，PR #115）：CI 后端/前端/容器镜像三阶段绿
 - `v0.9.0` → `579ea59`（S3 RC tag；正式内容随 v1.0.0 进 main）
 - `v1.0.0` → `10925c7`（main，PR #135；GitHub Release）
+- `v1.0.1` → `93163a1`（安全与质量修复）
+- `v1.0.2` → `ef7e98b`（终检文档与发布收口）
+- `v1.0.3` → `e2c0849`（最终发布线；CI run `46236567089` 成功）
 
-> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；最终交付基线 = main 标签 `v1.0.1`（`08613ec`，2026-11-28 已发布）；`develop` 为日常集成分支。不能把 v1.0.0 tag 内快照当作最终材料。
+> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；最终已发布基线为 **v1.0.3**（`e2c0849`）。`develop` 在 v1.0.3 之后还包含 PR #279 的产品补齐，引用时必须区分“v1.0.3 tag”和“develop 后续文档收口”。
 
 详见 [`docs/reports/release-v0.2.0-v0.3.0.md`](../reports/release-v0.2.0-v0.3.0.md)。
 - 可观测性四面板与对账指标演练：[`docs/reports/t4-04-observability.md`](../reports/t4-04-observability.md)；UI 截图 [`screenshots/grafana/grafana-four-panels.png`](screenshots/grafana/grafana-four-panels.png)
@@ -119,6 +122,6 @@ mvn -B -f backend/pom.xml verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=f
 | BUG-003（已关闭） | 曾因 develop 无必需状态检查，CI 失败不一定阻断合并 | 2026-11-17 通过规则集 #27436601 启用 `后端构建与验证`/`前端构建`；`enforce_admins=true`，改作业名需同步规则集 |
 | 本地 JDK 25 下 JaCoCo 0.8.12 agent 不兼容 | 本机取证需 `-Djacoco.skip=true` | 统一用 JDK 21 取证；CI 固定 21 |
 | 集成测试已硬门禁 | 失败即阻断，不再漏过端到端问题 | 阶段 5 移除了 `continue-on-error`，Testcontainers 起 MySQL/Redis；见 ADR-009 |
-| Sonar Quality Gate（baseline PASSED，HEAD 待复扫） | 曾因 `java:S5998` 与覆盖率卡线导致 Lab 7 门禁 Failed | 2026-11-25 baseline `3750111` 复扫 **Gate PASSED**（Bugs 0 / Vulnerabilities 0 / 安全热点 100% / Coverage 73.8% / 219 单测）；该 baseline 早于交付标签 `v1.0.1`（`08613ec`），之后的 HEAD 尚未复扫，不能写成“最终代码已通过”（2026-11-29 W-85 锚定改写） |
+| Sonar Quality Gate（baseline PASSED，HEAD 待复扫） | 曾因 `java:S5998` 与覆盖率卡线导致 Lab 7 门禁 Failed | 2026-11-25 baseline `3750111` **Gate PASSED**（Bugs 0 / Vulnerabilities 0 / 安全热点 100% / Coverage 73.8% / 219 单测）。v1.0.3/main `e2c0849` 的 GitHub Actions CI 已通过；Sonar 最新 HEAD 仍需单独复扫，当前只写“baseline 通过” |
 | 排行榜 Redis 数据可重建 | 周期榜为派生数据，Redis 丢失/误清会偏低 | 2026-11-25 实现 `LeaderboardService.rebuild` + `POST /api/v1/admin/leaderboard/rebuild`，以声誉账本为准重算；总榜读账户表不受影响 |
 | Sonar 覆盖率 73.8% 接近 70% 阈值 | 新增低覆盖代码可能让门禁回红 | 新代码需带测试；`infrastructure/interfaces` 已按既有政策排除；当前 New Code 覆盖率 88.2% |
