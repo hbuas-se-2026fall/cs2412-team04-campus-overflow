@@ -114,6 +114,18 @@ export function AdminUsersPage() {
     }
   };
 
+  const enableUser = async (user: AdminUser) => {
+    setNotice('');
+    setError('');
+    try {
+      await api.enableUser(user.id);
+      setNotice(`已启用 ${user.displayName}，请其重新登录`);
+      reload();
+    } catch (e: unknown) {
+      setError(errorMessage(e));
+    }
+  };
+
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   return (
@@ -172,6 +184,7 @@ export function AdminUsersPage() {
                     onVerify={verify}
                     onChangeRole={changeRole}
                     onDisable={disableUser}
+                    onEnable={enableUser}
                   />
                 ))}
               </tbody>
@@ -210,12 +223,14 @@ function AdminUserRow({
   onVerify,
   onChangeRole,
   onDisable,
+  onEnable,
 }: {
   user: AdminUser;
   currentUserId?: number;
   onVerify: (user: AdminUser) => Promise<void>;
   onChangeRole: (user: AdminUser, role: Role) => Promise<void>;
   onDisable: (user: AdminUser) => Promise<void>;
+  onEnable: (user: AdminUser) => Promise<void>;
 }) {
   const [role, setRole] = useState<Role>(user.role);
   const [busy, setBusy] = useState(false);
@@ -263,7 +278,9 @@ function AdminUserRow({
           {isSelf ? (
             <span className="muted">当前账号</span>
           ) : isDisabled ? (
-            <span className="muted">已禁用</span>
+            <button className="primary" disabled={busy} onClick={() => void run(() => onEnable(user))}>
+              启用
+            </button>
           ) : (
             <>
               <select

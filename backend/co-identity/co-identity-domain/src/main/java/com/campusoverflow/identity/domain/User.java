@@ -106,6 +106,15 @@ public class User {
         this.status = UserStatus.DISABLED;
     }
 
+    /** 管理员重新启用账号；已启用的账号不能重复启用。 */
+    public void enable(Actor actor) {
+        requireAdmin(actor);
+        if (status == UserStatus.ACTIVE) {
+            throw new ConflictException("ID-2007", "该账号已是启用状态");
+        }
+        this.status = UserStatus.ACTIVE;
+    }
+
     public boolean canLogin() {
         return status == UserStatus.ACTIVE;
     }

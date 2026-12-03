@@ -85,6 +85,17 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void adminCanReEnableDisabledUser() {
+        service.disable(admin, 1L);
+        service.enable(admin, 1L);
+
+        User enabled = users.findById(1L).orElseThrow();
+        assertThat(enabled.status()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(enabled.canLogin()).isTrue();
+        assertThat(audit.actions).contains("ENABLE_USER");
+    }
+
+    @Test
     void verifyMarksUserVerifiedAndAudits() {
         users.save(User.reconstitute(null, "2026001", "待认证", "pending@campus.edu.cn", "hash",
                 Role.STUDENT, UserStatus.ACTIVE, false, "计算机工程学院", "计科2301", NOW, 0));

@@ -69,7 +69,7 @@ describe('AdminUsersPage 禁用账号', () => {
     expect(await screen.findByText(/已禁用 SeedUser/)).toBeInTheDocument();
   });
 
-  it('已禁用账号显示状态且不再提供操作按钮', async () => {
+  it('已禁用账号显示状态并提供启用按钮', async () => {
     vi.mocked(api.adminUsers).mockResolvedValue({
       items: [
         {
@@ -92,7 +92,8 @@ describe('AdminUsersPage 禁用账号', () => {
     render(<AdminUsersPage />);
 
     expect(await screen.findByText('TestStudent')).toBeInTheDocument();
-    expect(screen.getByText('已禁用')).toBeInTheDocument();
+    expect(screen.getByText('（已禁用）')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '启用' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '禁用' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '认证' })).not.toBeInTheDocument();
   });
