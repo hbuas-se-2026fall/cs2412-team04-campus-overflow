@@ -2,6 +2,8 @@ import type {
   AdminUser,
   Bounty,
   Course,
+  CourseMember,
+  CourseRole,
   LeaderboardEntry,
   LedgerEntry,
   Me,
@@ -119,6 +121,16 @@ export const api = {
   courses: () => get<Course[]>('/v1/courses'),
   myCourses: () => get<Course[]>('/v1/courses/mine'),
   joinCourse: (courseId: number) => request<void>('POST', `/v1/courses/${courseId}/join`, {}),
+  createCourse: (body: { code: string; name: string; term: string }) =>
+    request<{ id: number }>('POST', '/v1/courses', body),
+  courseMembers: (courseId: number) => get<CourseMember[]>(`/v1/courses/${courseId}/members`),
+  assignCourseRole: (courseId: number, userId: number, role: CourseRole) =>
+    request<void>('PUT', `/v1/courses/${courseId}/members/${userId}`, { role }),
+  removeCourseMember: (courseId: number, userId: number) =>
+    request<void>('DELETE', `/v1/courses/${courseId}/members/${userId}`),
+  leaveCourse: (courseId: number) => request<void>('DELETE', `/v1/courses/${courseId}/membership`),
+  transferCourseTeacher: (courseId: number, userId: number) =>
+    request<void>('PUT', `/v1/courses/${courseId}/teacher`, { userId }),
 
   search: (
     q: string,

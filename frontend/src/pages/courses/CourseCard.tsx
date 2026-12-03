@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
+import { errorMessage } from '../../errors';
+import { useAuth } from '../../auth';
+import { confirmDestructive } from '../../lib/confirm';
 import type { Course } from '../../types';
 
 interface Props {
@@ -8,6 +11,7 @@ interface Props {
   /** 未登录时点“加入”先引导登录，不在无权限状态下发请求。 */
   authenticated: boolean;
   onJoined: (courseId: number) => void;
+  onLeft: (courseId: number) => void;
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -16,14 +20,18 @@ const ROLE_LABEL: Record<string, string> = {
   TEACHER: '教师',
 };
 
-export function CourseCard({ course, authenticated, onJoined }: Props) {
+export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
   const navigate = useNavigate();
+  const { me } = useAuth();
   const [justJoined, setJustJoined] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
 
   const joined = Boolean(course.myRole) || justJoined;
+  const canManage =
+    me?.role === 'ADMIN' || (me?.role === 'TEACHER' && course.myRole === 'TEACHER');
 
   const join = async () => {
     if (!authenticated) {
@@ -57,6 +65,22 @@ export function CourseCard({ course, authenticated, onJoined }: Props) {
     }
   };
 
+  const leave = async () => {
+    if (!confirmDestructive(`确认退出《${course.name}》？退出后不能再查看课程内问题。`)) return;
+    setLeaving(true);
+    setMessage('');
+    setFailed(false);
+    try {
+      await api.leaveCourse(course.id);
+      onLeft(course.id);
+    } catch (e) {
+      setFailed(true);
+      setMessage(errorMessage(e));
+    } finally {
+      setLeaving(false);
+    }
+  };
+
   return (
     <li className="course-card">
       <div className="course-head">
@@ -85,6 +109,14 @@ export function CourseCard({ course, authenticated, onJoined }: Props) {
         ) : (
           <button disabled title="加入课程后才能查看课程内问题">
             加入后查看课程问题
+          </button>
+        )}
+        {canManage && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理课程</button>
+        )}
+        {joined && course.myRole !== 'TEACHER' && (
+          <button className="danger" onClick={leave} disabled={leaving}>
+            {leaving ? '退出中…' : '退出课程'}
           </button>
         )}
       </div>

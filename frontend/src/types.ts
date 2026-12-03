@@ -13,6 +13,12 @@ export interface Course {
 
 export type CourseRole = 'STUDENT' | 'TA' | 'TEACHER';
 
+export interface CourseMember {
+  userId: number;
+  displayName: string;
+  role: CourseRole;
+}
+
 export interface Author {
   id: number;
   displayName: string;
