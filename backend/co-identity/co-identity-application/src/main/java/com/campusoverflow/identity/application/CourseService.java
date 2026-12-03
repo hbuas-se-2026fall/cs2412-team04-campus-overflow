@@ -61,6 +61,9 @@ public class CourseService {
         requireCourseTeacherManager(actor, course);
         CourseMember member = courses.findMember(courseId, userId)
                 .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
+        if (member.userId() == course.teacherId()) {
+            throw new BusinessRuleException("ID-1013", "当前课程教师请使用改派接口，不能直接修改角色");
+        }
         if (role.canManage()) {
             User target = users.findById(userId)
                     .orElseThrow(() -> new NotFoundException("ID-4001", "用户不存在"));
