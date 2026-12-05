@@ -120,19 +120,26 @@ class OutboxRelayOrderingIT {
     void newerEventsCannotOvertakeFailedHead() {
         append("A", "question:1");
         append("B", "question:1");
-        failPlan.put("B", 2); // 连续失败两次，横跨「批次外新事件」插入的那一刻
+        // 只失败一次。注意一次 relay 每个分区只推进一行：第一次 relay 认领的是分区头 A，
+        // B 被 NOT EXISTS 挡住、根本没被 claim，所以失败次数要留到 B 真正成为分区头那一刻消耗。
+        failPlan.put("B", 1);
 
-        relay.relay();
+        relay.relay(); // 分区头 A → 成功
         assertThat(delivered).containsExactly("A");
         assertThat(published("B")).isFalse();
 
-        // 批次之外新插入的事件：旧实现延长的是「批内后续行」的租约，管不到这一条。
+        relay.relay(); // 分区头 A 已投递，B 被认领 → 失败并进入退避
+        assertThat(delivered).containsExactly("A");
+        assertThat(published("B")).isFalse();
+
+        // 关键一步：C 在「B 已失败、且不在任何批次里」之后才插入。
+        // 旧实现延长的是批内后续行的租约，管不到这条新事件，下一轮就会把 C 提前投递。
         append("C", "question:1");
         relay.relay();
         assertThat(delivered).containsExactly("A");
         assertThat(published("C")).isFalse();
 
-        // B 的重试时间到了：先 B 再 C，一次 relay 只推进一个分区的一行。
+        // B 的退避时间到了：先 B 再 C，一次 relay 只推进一个分区的一行。
         expireLease("B");
         relay.relay();
         relay.relay();
