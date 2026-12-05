@@ -28,6 +28,8 @@ export function NotificationsPage() {
   const load = useCallback(
     (pageNum = 1, append = false) => {
       if (append) setLoadingMore(true);
+      // 刷新时也清掉操作类错误，避免「刷新成功但红字还在」
+      setActionError('');
       return api
         .notifications(pageNum, size)
         .then((p) => {
@@ -72,6 +74,8 @@ export function NotificationsPage() {
       setActionError('标记已读失败，请重试');
       return;
     }
+    // 评审 P2：成功后要清掉上一次的「标记已读失败」，否则页面会一直挂着过期错误
+    setActionError('');
     setItems((prev) => prev?.map((n) => (n.id === id ? { ...n, read: true } : n)) ?? prev);
     setUnreadTotal((prev) => (prev === null ? null : Math.max(0, prev - 1)));
     afterReadChange();

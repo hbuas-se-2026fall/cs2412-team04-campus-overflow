@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseManagePage } from './CourseManagePage';
 import { api } from '../../api';
 
-vi.mock('../../auth', () => ({
+vi.mock('../../auth-context', () => ({
   // develop 的课程页已按角色控制「移出课程」入口，这里以教师身份渲染
   useAuth: () => ({ me: { id: 2, role: 'TEACHER' } }),
 }));
@@ -108,5 +108,55 @@ describe('CourseManagePage 成员与任命', () => {
 
     expect(await screen.findByText(/课程不存在/)).toBeInTheDocument();
     expect(api.courseMembers).not.toHaveBeenCalled();
+  });
+});
+
+describe('CourseManagePage 移除成员（#279 入口）', () => {
+  const teacherMembers = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+    { userId: 9, displayName: '王老师', role: 'TEACHER' as const },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('教师可以移除学生：确认后调用 removeCourseMember 并重载', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(teacherMembers);
+    vi.mocked(api.removeCourseMember).mockResolvedValue(undefined);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: '移除' }));
+
+    await waitFor(() => expect(api.removeCourseMember).toHaveBeenCalledWith(1, 1));
+    expect(await screen.findByText('已将 小明 移出课程')).toBeInTheDocument();
+  });
+
+  it('课程 TEACHER 行不显示「移除」按钮（须先由管理员改派，后端 ID-1015 保护）', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(teacherMembers);
+
+    renderAt('1');
+    await screen.findByText('王老师');
+
+    const row = screen.getByText('王老师').closest('tr') as HTMLElement;
+    expect(within(row).queryByRole('button', { name: '移除' })).not.toBeInTheDocument();
+  });
+
+  it('移除失败（403/409）时展示后端中文错误，不静默吞掉', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(teacherMembers);
+    const { ApiError } = await import('../../api');
+    vi.mocked(api.removeCourseMember).mockRejectedValue(new ApiError(409, 'ID-1015', 'conflict'));
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: '移除' }));
+
+    expect(await screen.findByText(/ID-1015|失败|冲突/)).toBeInTheDocument();
   });
 });
