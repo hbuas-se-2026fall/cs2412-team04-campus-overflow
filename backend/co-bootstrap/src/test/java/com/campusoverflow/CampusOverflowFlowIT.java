@@ -580,10 +580,20 @@ class CampusOverflowFlowIT {
         });
 
         // 并发赞谁拿到 +5 由账户行锁决定，不假设一定是 voterA；按实际入账值找出被截断的那一票。
-        int appliedA = appliedDelta(voterAId, answerA);
-        int appliedB = appliedDelta(voterBId, answerB);
-        assertThat(Math.max(appliedA, appliedB)).isEqualTo(5);
-        assertThat(Math.min(appliedA, appliedB)).isZero();
+        // 投影写入是异步的，这里必须等两行都出现（appliedDelta 查不到返回 null，await 可重试）。
+        int[] applied = new int[2];
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            Integer a = appliedDelta(voterAId, answerA);
+            Integer b = appliedDelta(voterBId, answerB);
+            assertThat(a).isNotNull();
+            assertThat(b).isNotNull();
+            applied[0] = a;
+            applied[1] = b;
+            assertThat(Math.max(a, b)).isEqualTo(5);
+            assertThat(Math.min(a, b)).isZero();
+        });
+        int appliedA = applied[0];
+        int appliedB = applied[1];
         MockHttpSession cappedVoter = appliedA == 5 ? voterA : voterB;
         MockHttpSession otherVoter = appliedA == 5 ? voterB : voterA;
         long cappedVoterId = appliedA == 5 ? voterAId : voterBId;
@@ -826,11 +836,19 @@ class CampusOverflowFlowIT {
         }
     }
 
-    private int appliedDelta(long voterId, long answerId) {
-        return jdbc.queryForObject("""
+    /**
+     * 实际入账值（**可重试**版本）：投影行还没写入时返回 null，而不是抛异常。
+     *
+     * <p>同 {@link #reputationOrSentinel}：`queryForObject` 在 0 行时抛
+     * `EmptyResultDataAccessException`，Awaitility 只重试 AssertionError，于是 await 会秒挂。
+     * 返回 null 后 `assertThat(null).isEqualTo(-2)` 是 AssertionError → 正常重试。</p>
+     */
+    private Integer appliedDelta(long voterId, long answerId) {
+        List<Integer> rows = jdbc.queryForList("""
                 SELECT applied_delta FROM rep_vote_award
                 WHERE voter_id = ? AND target_type = 'ANSWER' AND target_id = ?
                 """, Integer.class, voterId, answerId);
+        return rows.isEmpty() ? null : rows.get(0);
     }
 
     private record RegisterPayload(String username, String displayName, String email, String password,
