@@ -640,7 +640,7 @@ class CampusOverflowFlowIT {
     void Q57到期退款与在途采纳在真实MySQL上按问题行锁串行化() throws Exception {
         long teacherId = createTeacher("it265teacher", "IT265教师", "it265teacher@campus.edu.cn");
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
-                assertThat(jdbc.queryForObject("SELECT available_points FROM rep_account WHERE user_id = ?",
+                assertThat(jdbc.queryForObject("SELECT COALESCE(MAX(available_points), 0) FROM rep_account WHERE user_id = ?",
                         Integer.class, teacherId)).isGreaterThanOrEqualTo(1000));
         long courseId = createCourse(teacherId, "IT265教师", "IT265");
         long askerId = register("it265asker", "IT265提问者", "it265asker@campus.edu.cn");

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
 import { useAuth } from '../auth';
-import type { LedgerEntry, ReputationProfile } from '../types';
+import type { LedgerEntry, Me, ReputationProfile } from '../types';
 
 /**
  * 个人声誉主页：徽章墙 + 积分流水（分页）+ 可用/冻结积分。
@@ -18,7 +18,7 @@ export function ReputationPage() {
   // 审计：非数字 id 会请求 /v1/users/NaN/reputation，统一在入口拦掉
   const parsedId = Number(id);
   const userId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : Number.NaN;
-  const { me } = useAuth();
+  const { me, refresh } = useAuth();
 
   const [profile, setProfile] = useState<ReputationProfile | null>(null);
   const [profileError, setProfileError] = useState('');
@@ -78,6 +78,9 @@ export function ReputationPage() {
         <Link to="/leaderboard">排行榜 →</Link>
       </div>
 
+      {/* ---- 个人资料（PB-41）：仅本人可见并可修改学院与班级 ---- */}
+      {isSelf && me && <ProfileSection me={me} onSaved={refresh} />}
+
       {/* ---- 声誉与积分：积分只有本人能看到 ---- */}
       <div className="rep-summary">
         <div>
@@ -128,6 +131,98 @@ export function ReputationPage() {
       {/* ---- 积分流水：只有本人能看，分页 ---- */}
       {isSelf ? <LedgerSection userId={userId} /> : <p className="muted">积分流水仅本人可见。</p>}
     </div>
+  );
+}
+
+/** 个人资料（学院、班级）：仅本人可见并修改（PB-41）。 */
+function ProfileSection({ me, onSaved }: { me: Me; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [college, setCollege] = useState(me.college ?? '');
+  const [className, setClassName] = useState(me.className ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!editing) {
+      setCollege(me.college ?? '');
+      setClassName(me.className ?? '');
+    }
+  }, [editing, me.college, me.className]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.updateProfile({ college, className });
+      await onSaved();
+      setEditing(false);
+      setNotice('个人资料已更新');
+    } catch (err: unknown) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-label="个人资料">
+      <div className="page-head">
+        <h2>个人资料</h2>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => {
+              setNotice('');
+              setError('');
+              setEditing(true);
+            }}
+          >
+            编辑资料
+          </button>
+        )}
+      </div>
+      {notice && <p className="muted">{notice}</p>}
+      {error && <p className="error">{error}</p>}
+      {editing ? (
+        <form onSubmit={(e) => void submit(e)}>
+          <label>
+            学院
+            <input
+              aria-label="学院"
+              maxLength={50}
+              value={college}
+              onChange={(e) => setCollege(e.target.value)}
+              placeholder="例如：计算机工程学院"
+            />
+          </label>
+          <label>
+            班级
+            <input
+              aria-label="班级"
+              maxLength={50}
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              placeholder="例如：计科2301"
+            />
+          </label>
+          <div className="actions">
+            <button className="primary" type="submit" disabled={saving}>
+              {saving ? '保存中…' : '保存资料'}
+            </button>
+            <button type="button" disabled={saving} onClick={() => setEditing(false)}>
+              取消
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="muted">
+          学院：{me.college || '未填写'} · 班级：{me.className || '未填写'}
+        </p>
+      )}
+    </section>
   );
 }
 

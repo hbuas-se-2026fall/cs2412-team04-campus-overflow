@@ -49,7 +49,7 @@
 | PB-38 | demo profile 演示数据 | E6 | Should | 1 | S3 | [#64](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/64) |
 | PB-39 | Discovery 应用层单元测试 | E6 | Must | 3 | S3 | [#65](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/65) |
 | PB-40 | 禁用违规账号并下线 | E1 | Should | 5 | S4 | [#66](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/66) |
-| PB-41 | 个人资料查看与修改 | E1 | Could | 3 | S4（未做，见决策记录） | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) |
+| PB-41 | 个人资料查看与修改 | E1 | Could | 3 | S4（v1.0.4 增量补齐） | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) |
 | PB-42 | 前端体验优化 | E7 | Should | 3 | S4 | [#68](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/68) |
 | PB-43 | 通知红点 SSE 实时刷新 | E7 | Could | 5 | S4（未做，见决策记录） | [#69](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/69) |
 | PB-44 | Grafana 运维指标 | E6 | Should | 2 | S4 | [#70](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/70) |
@@ -76,7 +76,7 @@ v1.0.0 于 2026-11-17 发布并冻结范围，以下三条 Could 项**未交付*
 
 | PBI | 用户故事 | SP | Issue | 处置 |
 | --- | --- | ---: | --- | --- |
-| PB-41 | 个人资料查看与修改 | 3 | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) | 只保留查看（`/auth/me`），修改移入 v1.1 |
+| PB-41 | 个人资料查看与修改 | 3 | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) | v1.0.0 时移出；2026-12-05 已于后续增量补齐学院/班级修改（`PATCH /api/v1/users/me`） |
 | PB-43 | 通知红点 SSE 实时刷新 | 5 | [#69](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/69) | 维持页面拉取 + 手动刷新，移入 v1.1 |
 | PB-45 | 问题列表压测与缓存 | 3 | [#71](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/71) | Redis 缓存已交付；压测转 tech-debt |
 
