@@ -636,12 +636,27 @@ class CampusOverflowFlowIT {
      * 先让采纳请求占住问题行，再触发到期任务；到期任务必须等采纳提交后看到可见采纳，
      * 放弃退款，让 AnswerAccepted 事件把悬赏正常结算给回答者。
      */
+    /**
+     * 查询单值但**不抛**：行还不存在时返回 null。
+     *
+     * <p>Awaitility 默认只重试 AssertionError；`jdbc.queryForObject` 在 0 行时抛
+     * EmptyResultDataAccessException，会让 await 立刻失败（实测 0.18s 秒挂，而不是等满 20s）。
+     * 异步投影还没落库时用本方法 + assertThat(...).isNotNull() 才能正常轮询。</p>
+     */
+    private Integer queryIntOrNull(String sql, Object... args) {
+        List<Integer> rows = jdbc.queryForList(sql, Integer.class, args);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     @Test
     void Q57到期退款与在途采纳在真实MySQL上按问题行锁串行化() throws Exception {
         long teacherId = createTeacher("it265teacher", "IT265教师", "it265teacher@campus.edu.cn");
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
-                assertThat(jdbc.queryForObject("SELECT available_points FROM rep_account WHERE user_id = ?",
-                        Integer.class, teacherId)).isGreaterThanOrEqualTo(1000));
+        // 账户由注册后的异步流程创建/加分，行可能还没出现：用 queryIntOrNull 让 await 真正重试
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            Integer points = queryIntOrNull("SELECT available_points FROM rep_account WHERE user_id = ?", teacherId);
+            assertThat(points).isNotNull();
+            assertThat(points).isGreaterThanOrEqualTo(1000);
+        });
         long courseId = createCourse(teacherId, "IT265教师", "IT265");
         long askerId = register("it265asker", "IT265提问者", "it265asker@campus.edu.cn");
         long answererId = register("it265answerer", "IT265回答者", "it265answerer@campus.edu.cn");
