@@ -922,3 +922,22 @@ article h1 {
 .answer-form .notice {
   margin: 0 0 8px;
 }
+
+/* 管理页运维面板：对账 / 排行榜重建 */
+.admin-ops {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.admin-ops h3 {
+  margin: 0 0 6px;
+}
+.inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
