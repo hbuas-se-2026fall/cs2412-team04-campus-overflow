@@ -1,18 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError } from './api';
+import { AuthContext, type AuthState } from './auth-context';
 import type { Me } from './types';
-
-interface AuthState {
-  me: Me | null;
-  loading: boolean;
-  /** 审计 2-8：无法确认登录状态（非 401 的失败，如 5xx/网络错），用于避免把临时故障当成「未登录」而跳登录页 */
-  authError: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  refresh: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -74,10 +63,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth 必须在 AuthProvider 内使用');
-  return ctx;
 }

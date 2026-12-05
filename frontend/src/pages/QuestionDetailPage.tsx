@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import { BountyDialog } from '../components/BountyDialog';
 import { errorKind, errorMessage } from '../errors';
 import { confirmDestructive } from '../lib/confirm';
