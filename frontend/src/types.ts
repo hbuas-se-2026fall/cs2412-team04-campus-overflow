@@ -40,8 +40,8 @@ export interface Me {
   email: string;
   role: Role;
   verified: boolean;
-  college?: string;
-  className?: string;
+  college?: string | null;
+  className?: string | null;
   courses: { id: number; code: string; name: string; term: string; teacherName: string }[];
 }
 

@@ -92,6 +92,7 @@ export const api = {
     request<Me>('POST', '/v1/auth/login', { username, password }),
   logout: () => request<void>('POST', '/v1/auth/logout'),
   me: () => get<Me>('/v1/auth/me'),
+  updateProfile: (body: { college: string; className: string }) => request<Me>('PATCH', '/v1/users/me', body),
 
   questions: (page = 1, courseId?: number, size = 20) =>
     get<Page<QuestionSummary>>(

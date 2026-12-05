@@ -32,8 +32,8 @@ public class User {
     private Role role;
     private UserStatus status;
     private boolean verified;
-    private final String college;
-    private final String className;
+    private String college;
+    private String className;
     private final Instant createdAt;
     private final long version;
 
@@ -106,6 +106,12 @@ public class User {
         this.status = UserStatus.DISABLED;
     }
 
+    /** 本人修改个人资料（学院、班级，PB-41）。空白归一化为 null；超 50 字符抛出统一业务错误码。 */
+    public void updateProfile(String college, String className) {
+        this.college = checkOptionalProfileField(college, 50, "ID-1008", "学院");
+        this.className = checkOptionalProfileField(className, 50, "ID-1009", "班级");
+    }
+
     public boolean canLogin() {
         return status == UserStatus.ACTIVE;
     }
@@ -166,6 +172,17 @@ public class User {
         }
         String v = value.strip();
         return v.length() > max ? v.substring(0, max) : v;
+    }
+
+    private static String checkOptionalProfileField(String value, int max, String code, String label) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip();
+        if (v.codePointCount(0, v.length()) > max) {
+            throw new BusinessRuleException(code, label + "长度不能超过 " + max + " 个字符");
+        }
+        return v;
     }
 
     /** 仅供持久化层在首次保存后回填主键。 */
