@@ -66,13 +66,14 @@ class OutboxRelayOrderingIT {
         DataSource ds = new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
         Flyway.configure().dataSource(ds).locations("classpath:db/migration/platform").load().migrate();
         jdbc = new JdbcTemplate(ds);
-        tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+        DataSourceTransactionManager txManager = new DataSourceTransactionManager(ds);
+        tx = new TransactionTemplate(txManager);
         clock = Clock.systemUTC();
         ObjectMapper mapper = new ObjectMapper()
                 .registerModule(new JavaTimeModule())
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         publisher = new OutboxIntegrationEventPublisher(jdbc, mapper, clock);
-        relay = new OutboxRelay(jdbc, new NamedParameterJdbcTemplate(ds), tx,
+        relay = new OutboxRelay(jdbc, new NamedParameterJdbcTemplate(ds), txManager,
                 listeningBus(), mapper, clock, new SimpleMeterRegistry(), 100, 3, "block");
     }
 

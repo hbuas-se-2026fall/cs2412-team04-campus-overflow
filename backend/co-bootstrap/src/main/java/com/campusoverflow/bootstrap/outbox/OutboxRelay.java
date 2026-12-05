@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -66,14 +67,16 @@ public class OutboxRelay {
     private record Row(long id, String partitionKey, String eventId, String type, String payload) {
     }
 
-    public OutboxRelay(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, TransactionTemplate tx,
+    public OutboxRelay(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, PlatformTransactionManager txManager,
                        ApplicationEventPublisher bus, ObjectMapper mapper, Clock clock, MeterRegistry registry,
                        @Value("${co.outbox.batch-size:100}") int batchSize,
                        @Value("${co.outbox.max-attempts:10}") int maxAttempts,
                        @Value("${co.outbox.dead-letter-policy:block}") String deadLetterPolicy) {
         this.jdbc = jdbc;
         this.named = named;
-        this.tx = tx;
+        // 容器里没有 TransactionTemplate bean，与 RedisViewCounter / BountyService 一致：
+        // 注入 PlatformTransactionManager 后自行构造，避免多一个装配依赖。
+        this.tx = new TransactionTemplate(txManager);
         this.bus = bus;
         this.mapper = mapper;
         this.clock = clock;
