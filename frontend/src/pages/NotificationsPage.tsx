@@ -10,6 +10,9 @@ export function NotificationsPage() {
   const [total, setTotal] = useState(0);
   const [size, setSize] = useState(20);
   const [error, setError] = useState('');
+  // 操作类失败（标记已读/全部已读）与列表加载失败分开显示，
+  // 否则「标记已读失败」会被渲染成「加载失败：标记已读失败」，标题与动作不符。
+  const [actionError, setActionError] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
   // 审计 2-10：未读数必须来自服务端 unread-count，不能用「当前已加载页」里未读的条数——
@@ -66,7 +69,7 @@ export function NotificationsPage() {
     try {
       await api.readOne(id);
     } catch {
-      setError('标记已读失败，请重试');
+      setActionError('标记已读失败，请重试');
       return;
     }
     setItems((prev) => prev?.map((n) => (n.id === id ? { ...n, read: true } : n)) ?? prev);
@@ -77,13 +80,14 @@ export function NotificationsPage() {
   const markAll = async () => {
     setMarkingAll(true);
     setError('');
+    setActionError('');
     try {
       await api.readAll();
       await load();
       setUnreadTotal(0);
       afterReadChange();
     } catch (e) {
-      setError((e as Error).message || '标记已读失败，请重试');
+      setActionError(errorMessage(e) || '标记已读失败，请重试');
     } finally {
       setMarkingAll(false);
     }
@@ -112,6 +116,7 @@ export function NotificationsPage() {
       </div>
 
       {error && <p className="error">加载失败：{error}</p>}
+      {actionError && <p className="error">{actionError}</p>}
       {items === null && <p className="muted">加载中…</p>}
 
       {items !== null && items.length === 0 && !error && (
