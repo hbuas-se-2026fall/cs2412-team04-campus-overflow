@@ -29,4 +29,7 @@ public interface LedgerJpaRepository extends JpaRepository<LedgerJpaEntity, Long
 
     /** 重建排行榜：按 id 升序取出区间内全部流水，保证重放顺序稳定。 */
     List<LedgerJpaEntity> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(Instant from, Instant to);
+
+    @Query("select l.refId from LedgerJpaEntity l where l.reason = 'BOUNTY_AWARDED' and l.refType = 'BOUNTY'")
+    List<Long> findBountyAwardRefIds();
 }
