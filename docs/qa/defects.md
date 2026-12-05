@@ -163,8 +163,8 @@
 
 | 编号 | 转入原因 |
 | --- | --- |
-| Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展 |
-| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理 |
+| Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展；跟踪 [#288](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/288) |
+| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
 
 ### 3.4 本轮测试证据
 
