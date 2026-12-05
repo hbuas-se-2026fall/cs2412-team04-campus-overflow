@@ -27,4 +27,7 @@ pwsh scripts/perf/run-baseline.ps1 -Vus 20 -Duration 2m
 - 延迟：k6 `Trend` 自定义指标（`qa_list_duration` / `qa_search_duration` / `qa_detail_duration`），单位 ms；
 - 命中率：Redis `INFO stats` 的 `keyspace_hits` / `keyspace_misses` 增量之比（压测前清 `qa:list:*`）；
 - 失败率：`http_req_failed`、`qa_read_ok`；
-- 详情路径统一带 `countView=false`，压测不写浏览量，避免把 `RedisViewCounter` 的异步回写打爆。
+- 详情路径统一带 `countView=false`，压测不写浏览量，避免把 `RedisViewCounter` 的异步回写打爆；
+- 登录先 `GET /api/v1/auth/csrf` 取 `XSRF-TOKEN`（用 **Cookie 原始值**，响应体的掩码 token 无效），
+  再带 `X-XSRF-TOKEN` 头 `POST /api/v1/auth/login`；登录失败脚本 `fail()` 硬失败
+  （不会用匿名会话把基线跑成"假绿"）。

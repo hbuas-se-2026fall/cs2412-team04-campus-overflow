@@ -11,6 +11,25 @@
 2. 本机有 Docker（k6 以 `grafana/k6` 容器运行，不需要本地装 k6）；
 3. 后端可访问：`http://localhost:8080/actuator/health/readiness` 返回 `UP`。
 
+## 登录要走 CSRF（脚本已内置）
+
+后端安全链对 `POST /api/v1/auth/login` 做 CSRF 双提交校验，**不带 `X-XSRF-TOKEN` 一律 403
+（`AUTH-403-CSRF`）**。`questions-read.js` 的 `setup()` 因此是两步：
+
+1. `GET /api/v1/auth/csrf` → 下发 `XSRF-TOKEN` Cookie；
+2. 把 **Cookie 里的原始值**放进 `X-XSRF-TOKEN` 头再 `POST /api/v1/auth/login`
+   （k6 的 VU Cookie Jar 会自动带上第 1 步的 Cookie）。
+
+> ⚠️ 别用响应体里的 `{ token }`：那一个是 XOR **掩码后**的展示值，实测放进请求头仍然 403。
+> 前端 `frontend/src/api.ts` 也是读 Cookie。
+>
+> 本机对 `dev` profile 实测（2026-12-06）：
+> `无头 → 403 AUTH-403-CSRF`、`掩码 body token → 403 AUTH-403-CSRF`、`Cookie 原始值 → 过校验`。
+
+登录失败时脚本走 `fail()` **硬失败**，而不是只记一条 check：读接口匿名也返回 200，
+如果登录挂了还继续跑，基线会带着匿名会话"跑绿"，QS-01 的 p95 就是假的。
+所以看到 `登录失败 HTTP 403` 时先修登录（多半是 CSRF 或账号），不要怀疑阈值。
+
 ## 跑一次基线
 
 ```powershell

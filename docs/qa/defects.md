@@ -94,7 +94,7 @@
 | Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | **已修复**：`reconcileIntegrity()` 三类检查；账户新增 `granted_points`（V202612050001 回填）；新增指标 `co_reputation_negative_available`/`co_reputation_conservation_mismatches`/`co_reputation_award_mismatches`；`GET /api/v1/admin/reputation/reconciliation/integrity`；单测覆盖三类异常 | 已修复 |
 | Q-69 | 低 | `acceptedAt >= createdAt` 跨实例时钟偏差可能把合法采纳判旧；单实例 compose 不受影响 | 多实例部署需序列号/容忍窗口 | 接受风险（v1.0 单实例） |
 | Q-70 | 低 | 首账户创建在单 outbox 线程下安全；多实例/调度池 >1 时 read-modify-overwrite 可覆盖注册发放的 1000 | 当前单实例设计；多实例需原子 upsert | 接受风险（v1.0 单实例） |
-| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | **已修复（2026-12-05，SM-A）**：顺序边界收敛到 `partition_key` 分区，按「分区内只认领最老未投递行」判定，批次外新事件无法越过（`migration V202612050002` + `OutboxRelay`）；死信按分区隔离并可用 `replayDeadLetters` 重放，消费者幂等仍由 `processed_event` 保证；回归见 `OutboxRelayOrderingIT` |
+| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | **已修复（2026-12-05，SM-A）**：顺序边界收敛到 `partition_key` 分区，按「分区内只认领最老未投递行」判定，批次外新事件无法越过（`migration V202612050002` + `OutboxRelay`）；死信按分区隔离并可用 `replayDeadLetters` 重放，消费者幂等仍由 `processed_event` 保证；回归见 `OutboxRelayOrderingIT`。分区范围（2026-12-05 复核，回应评审 P2）：悬赏三事件因搜索投影落在 question 索引上，已同归 `question:<id>`；用户聚合事件（注册/角色变更/声誉变动/徽章）经逐消费者核对**无需分区**——账本累加、排行榜 `ZSET increment`、通知追加写，均为可交换且幂等，无「后写覆盖前写」的绝对赋值，强行串行只会给最高频的投票事件引入节流 |
 
 > **Q-63 人工核对记录（2026-11-27，`co-mysql-dev` 真实 MySQL 8）**：
 > 查询「非零账户但无 initial-points marker」返回 0 行；全量 8 个账户（含 T2001/TA3001 1000 分、学生声誉分）均 `has_marker=YES`。原始输出见 [`logs/q63-initial-points-check-2026-11-27.log`](logs/q63-initial-points-check-2026-11-27.log)。以下 SQL 保留用于复核：
