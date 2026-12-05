@@ -572,8 +572,7 @@ class CampusOverflowFlowIT {
         concurrentVotes(voterA, answerA, voterB, answerB, 1);
 
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
-            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                    Integer.class, targetId)).isEqualTo(200);
+            assertThat(reputationOrSentinel(targetId)).isEqualTo(200);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rep_vote_award WHERE target_user_id = ?",
                     Integer.class, targetId)).isEqualTo(2);
             assertThat(jdbc.queryForObject("SELECT SUM(applied_delta) FROM rep_vote_award WHERE target_user_id = ?",
@@ -595,28 +594,24 @@ class CampusOverflowFlowIT {
         assertThat(vote(cappedVoter, cappedAnswer, -1)).isEqualTo(200);
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
             assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isEqualTo(-2);
-            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                    Integer.class, targetId)).isEqualTo(193);
+            assertThat(reputationOrSentinel(targetId)).isEqualTo(193);
         });
 
         // 再改赞：当日 200 点正向额度已经用满，本次实际入账为 0，不能继续加到 203。
         assertThat(vote(cappedVoter, cappedAnswer, 1)).isEqualTo(200);
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
             assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isZero();
-            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                    Integer.class, targetId)).isEqualTo(195);
+            assertThat(reputationOrSentinel(targetId)).isEqualTo(195);
         });
 
         // 反复“踩→赞”只在 193 与 195 之间摆动，不会把声誉刷成负数，也不会突破 200。
         for (int i = 0; i < 3; i++) {
             assertThat(vote(cappedVoter, cappedAnswer, -1)).isEqualTo(200);
             await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
-                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                            Integer.class, targetId)).isEqualTo(193));
+                    assertThat(reputationOrSentinel(targetId)).isEqualTo(193));
             assertThat(vote(cappedVoter, cappedAnswer, 1)).isEqualTo(200);
             await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
-                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                            Integer.class, targetId)).isEqualTo(195));
+                    assertThat(reputationOrSentinel(targetId)).isEqualTo(195));
         }
 
         assertThat(vote(cappedVoter, cappedAnswer, 0)).isEqualTo(200);
@@ -626,8 +621,7 @@ class CampusOverflowFlowIT {
                     SELECT COUNT(*) FROM rep_vote_award
                     WHERE target_user_id = ? AND applied_delta <> 0
                     """, Integer.class, targetId)).isZero();
-            assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
-                    Integer.class, targetId)).isEqualTo(195);
+            assertThat(reputationOrSentinel(targetId)).isEqualTo(195);
         });
     }
 
@@ -711,6 +705,20 @@ class CampusOverflowFlowIT {
         });
         assertThat(jdbc.queryForObject("SELECT frozen_points FROM rep_account WHERE user_id = ?",
                 Integer.class, teacherId)).isZero();
+    }
+
+    /**
+     * 声誉查询的「可重试」版本：账户行还没被异步创建时返回哨兵，而不是抛异常。
+     *
+     * <p>`JdbcTemplate.queryForObject` 在 0 行时抛 `EmptyResultDataAccessException`，
+     * 而 Awaitility 只重试 AssertionError —— 异常会直接冒泡，20s 超时形同虚设
+     * （Q-57 那条用例就是这样 0.18s 秒挂的）。返回一个不可能等于期望值的哨兵后，
+     * 断言失败 → await 正常重试。语义不变：行缺失本来就应视为「还没到位」。</p>
+     */
+    private Integer reputationOrSentinel(long userId) {
+        List<Integer> rows = jdbc.queryForList("SELECT reputation FROM rep_account WHERE user_id = ?",
+                Integer.class, userId);
+        return rows.isEmpty() ? Integer.MIN_VALUE : rows.get(0);
     }
 
     private long register(String username, String displayName, String email) throws Exception {
