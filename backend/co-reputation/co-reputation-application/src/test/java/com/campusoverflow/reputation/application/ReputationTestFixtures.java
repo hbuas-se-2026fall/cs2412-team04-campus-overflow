@@ -265,6 +265,13 @@ public class ReputationTestFixtures {
                     .toList();
         }
 
+        @Override
+        public java.util.Set<Long> findBountyAwardRefIds() {
+            return entries.stream()
+                    .filter(e -> e.reason() == ReputationReason.BOUNTY_AWARDED && "BOUNTY".equals(e.refType()))
+                    .map(LedgerEntry::refId).collect(java.util.stream.Collectors.toSet());
+        }
+
         public int size() {
             return entries.size();
         }
@@ -365,6 +372,19 @@ public class ReputationTestFixtures {
         public Map<Long, Long> sumOpenPointsBySponsor() {
             return store.values().stream()
                     .filter(b -> b.status() == BountyStatus.OPEN)
+                    .collect(java.util.stream.Collectors.groupingBy(Bounty::sponsorId,
+                            java.util.stream.Collectors.summingLong(Bounty::points)));
+        }
+
+        @Override
+        public List<Bounty> findAwarded() {
+            return store.values().stream().filter(b -> b.status() == BountyStatus.AWARDED).toList();
+        }
+
+        @Override
+        public Map<Long, Long> sumAwardedPointsBySponsor() {
+            return store.values().stream()
+                    .filter(b -> b.status() == BountyStatus.AWARDED)
                     .collect(java.util.stream.Collectors.groupingBy(Bounty::sponsorId,
                             java.util.stream.Collectors.summingLong(Bounty::points)));
         }

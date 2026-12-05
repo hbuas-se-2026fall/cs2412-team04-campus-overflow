@@ -7,6 +7,7 @@ import com.campusoverflow.reputation.domain.LedgerEntry;
 import com.campusoverflow.reputation.domain.LedgerRepository;
 import com.campusoverflow.reputation.domain.ReputationAccount;
 import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.event.ProcessedEventStore;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,15 +28,20 @@ public class LeaderboardService {
     private final LedgerRepository ledger;
     private final IdentityApi identity;
     private final ProcessedEventStore processed;
+    private final LeaderboardRebuildLock rebuildLock;
     private final Clock clock;
 
+    private static final Duration REBUILD_LOCK_TTL = Duration.ofMinutes(5);
+
     public LeaderboardService(LeaderboardStore store, ReputationAccountRepository accounts, LedgerRepository ledger,
-                              IdentityApi identity, ProcessedEventStore processed, Clock clock) {
+                              IdentityApi identity, ProcessedEventStore processed, LeaderboardRebuildLock rebuildLock,
+                              Clock clock) {
         this.store = store;
         this.accounts = accounts;
         this.ledger = ledger;
         this.identity = identity;
         this.processed = processed;
+        this.rebuildLock = rebuildLock;
         this.clock = clock;
     }
 
@@ -71,19 +77,27 @@ public class LeaderboardService {
      * @return 实际重放的流水条数
      */
     public int rebuild(Duration window) {
-        Instant now = clock.instant();
-        Instant from = window == null || window.isZero() || window.isNegative()
-                ? Instant.EPOCH
-                : now.minus(window);
-        List<LedgerEntry> entries = ledger.findAllBetween(from, now.plusSeconds(1));
-        if (entries.isEmpty()) {
-            return 0;
+        boolean full = window == null || window.isZero() || window.isNegative();
+        if (!rebuildLock.tryLock(REBUILD_LOCK_TTL)) {
+            throw new ConflictException("REP-1008", "排行榜正在重建，请稍后重试");
         }
-        store.resetFor(entries.stream().map(LedgerEntry::createdAt).toList());
-        for (LedgerEntry entry : entries) {
-            store.increment(entry.userId(), entry.delta(), entry.createdAt());
+        try {
+            Instant now = clock.instant();
+            Instant from = full ? Instant.EPOCH : now.minus(window);
+            List<LedgerEntry> entries = ledger.findAllBetween(from, now.plusSeconds(1));
+            if (full) {
+                // 全量重建：清掉全部历史/幽灵周期 key，再按账本整体重放。
+                store.resetAll();
+            } else if (!entries.isEmpty()) {
+                store.resetFor(entries.stream().map(LedgerEntry::createdAt).toList());
+            }
+            for (LedgerEntry entry : entries) {
+                store.increment(entry.userId(), entry.delta(), entry.createdAt());
+            }
+            return entries.size();
+        } finally {
+            rebuildLock.unlock();
         }
-        return entries.size();
     }
 
     /**

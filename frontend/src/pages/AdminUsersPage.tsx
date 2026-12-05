@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api';
 import { confirmDestructive } from '../lib/confirm';
-import { useAuth } from '../auth';
+import { AdminOpsPanel } from './AdminOpsPanel';
+import { useAuth } from '../auth-context';
 import type { AdminUser, Page, Role } from '../types';
 
 const PAGE_SIZE = 20;
@@ -192,6 +193,8 @@ export function AdminUsersPage() {
           </div>
         </>
       )}
+
+      <AdminOpsPanel />
 
       <CreateStaffForm
         onCreated={() => {

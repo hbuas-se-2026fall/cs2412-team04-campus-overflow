@@ -28,4 +28,7 @@ public interface LedgerRepository {
      * 当 Redis 数据丢失或被误清时，用本方法重放即可恢复到与账本一致。</p>
      */
     List<LedgerEntry> findAllBetween(Instant from, Instant to);
+
+    /** 对账：所有 BOUNTY_AWARDED 流水引用的悬赏 id 集合。 */
+    java.util.Set<Long> findBountyAwardRefIds();
 }

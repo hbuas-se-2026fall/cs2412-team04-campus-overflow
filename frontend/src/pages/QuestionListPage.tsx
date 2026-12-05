@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import { errorMessage } from '../errors';
 import type { Page, QuestionSummary, SearchResult } from '../types';
 import { QuestionMain, QuestionRow } from '../components/QuestionRow';

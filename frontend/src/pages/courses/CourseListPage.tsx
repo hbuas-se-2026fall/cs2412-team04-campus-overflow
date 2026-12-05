@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api';
 import { errorMessage } from '../../errors';
-import { useAuth } from '../../auth';
+import { useAuth } from '../../auth-context';
 import type { Course } from '../../types';
 import { CourseCard } from './CourseCard';
 import { CreateCourseForm } from './CreateCourseForm';
