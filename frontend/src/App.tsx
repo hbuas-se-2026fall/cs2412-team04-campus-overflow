@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth';
+import { useAuth } from './auth-context';
+import { AuthProvider } from './auth';
 import { MyReputationRedirect, RequireAdmin, RequireAuth } from './guards';
 import { api } from './api';
 import { errorMessage } from './errors';

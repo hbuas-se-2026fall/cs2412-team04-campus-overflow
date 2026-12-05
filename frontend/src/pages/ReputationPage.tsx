@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import type { LedgerEntry, Me, ReputationProfile } from '../types';
 
 /**
