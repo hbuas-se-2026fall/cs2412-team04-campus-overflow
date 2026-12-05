@@ -1,5 +1,5 @@
 import { Link, Navigate } from 'react-router-dom';
-import { useAuth } from './auth';
+import { useAuth } from './auth-context';
 
 /**
  * 路由守卫（从 App.tsx 抽出，审计：三个守卫混在 App 里，职责不清）。

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { useAuth } from '../../auth';
+import { useAuth } from '../../auth-context';
 import { errorMessage } from '../../errors';
 import { confirmDestructive } from '../../lib/confirm';
 import type { Course } from '../../types';

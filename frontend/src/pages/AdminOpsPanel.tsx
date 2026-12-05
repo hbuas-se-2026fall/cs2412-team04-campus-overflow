@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { errorMessage } from '../errors';
+import { confirmDestructive } from '../lib/confirm';
 import type { PointsMismatch, ReconcileMismatch } from '../types';
 
 /**
@@ -41,9 +42,22 @@ export function AdminOpsPanel() {
             : `积分对账发现 ${list.length} 个不一致账户`,
         );
       } else {
-        const n = Number(days);
-        if (!Number.isFinite(n) || n < 0) {
+        // 评审 P2：`Number('') === 0`，输入框清空时会被当成「全量重建」静默执行。
+        // 这里要求非空、非负整数；0（全量）必须显式二次确认。
+        const raw = days.trim();
+        if (raw === '') {
+          setError('请填写重放天数（0 表示全量历史）');
+          return;
+        }
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 0) {
           setError('重放天数需为 0 或正整数（0 表示全量历史）');
+          return;
+        }
+        if (
+          n === 0 &&
+          !confirmDestructive('重放全量历史会清空并重建所有周期的排行榜，可能较慢，确定继续吗？')
+        ) {
           return;
         }
         const r = await api.adminRebuildLeaderboard(n);
