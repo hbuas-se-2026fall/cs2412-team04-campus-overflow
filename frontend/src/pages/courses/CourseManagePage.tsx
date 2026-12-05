@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api';
-import { useAuth } from '../../auth';
+import { useAuth } from '../../auth-context';
 import { errorMessage } from '../../errors';
 import { confirmDestructive } from '../../lib/confirm';
 import type { CourseMember, CourseRole } from '../../types';
