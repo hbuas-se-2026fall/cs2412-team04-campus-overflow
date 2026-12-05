@@ -1,6 +1,27 @@
 # 本地开发环境：带默认密码、端口映射与 demo 数据，仅限本机使用。
 # 用法：docker compose -f deploy/docker-compose.dev.yml up -d --build
 # 生产请使用 deploy/docker-compose.yml（无默认密钥、无 demo、不暴露 MySQL/Redis 端口）。
+#
+# ── 宿主机端口冲突（Windows 上最常见的一类启动失败）──────────────────────────
+# 本文件把三个端口映射到宿主机，全部可用环境变量改宿主机侧，容器内端口始终不变：
+#
+#   | 变量        | 默认宿主机端口 | 容器内 | 典型占用者                                        |
+#   |-------------|----------------|--------|---------------------------------------------------|
+#   | MYSQL_PORT  | 3306           | 3306   | 本机 MySQL80 服务、另一套 docker MySQL、Navicat 隧道 |
+#   | REDIS_PORT  | 6379           | 6379   | 本机 Redis、另一套 docker Redis                   |
+#   | WEB_PORT    | 80             | 80     | IIS / 本机 Nginx / 迅雷等常驻程序                 |
+#
+# 报错形态：`Bind for 0.0.0.0:3306 failed: port is already allocated` 或
+#           `listen tcp4 0.0.0.0:3306: bind: An attempt was made to access a socket...`
+#
+# 处置（示例：3306/6379 被本机服务占了，改用 3307/6380）：
+#   Windows PowerShell：$env:MYSQL_PORT=3307; $env:REDIS_PORT=6380; docker compose -f deploy/docker-compose.dev.yml up -d
+#   Git Bash / WSL ：MYSQL_PORT=3307 REDIS_PORT=6380 docker compose -f deploy/docker-compose.dev.yml up -d
+#   或复制 deploy/.env.dev.example 为 deploy/.env 后直接 up（compose 自动读取同目录 .env）
+#
+# 关键：改的只是「宿主机怎么访问」。backend 容器通过服务名连库（DB_HOST=mysql:3306、
+# REDIS_HOST=redis:6379），不受影响；宿主机上的客户端/IDE 才需要用 3307/6380。
+# 先确认谁占了端口（Windows）：netstat -ano | findstr ":3306"  然后 tasklist /FI "PID eq <pid>"
 name: campus-overflow-dev
 
 services:
@@ -19,6 +40,7 @@ services:
       MYSQL_USER: campus
       MYSQL_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
     # 3306 被本机 MySQL80 占用时：MYSQL_PORT=3307 docker compose ... up -d mysql
+    # 容器内始终是 3306；backend 走服务名 mysql:3306，只有宿主机客户端要用映射后的端口。
     ports: ["${MYSQL_PORT:-3306}:3306"]
     volumes: ["mysql-data:/var/lib/mysql"]
     healthcheck:
@@ -31,6 +53,7 @@ services:
     image: redis:7-alpine
     container_name: co-redis-dev
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    # 6379 被本机 Redis 占用时：REDIS_PORT=6380 docker compose ... up -d redis
     ports: ["${REDIS_PORT:-6379}:6379"]
     volumes: ["redis-data:/data"]
     healthcheck:
@@ -71,7 +94,8 @@ services:
     container_name: co-web-dev
     depends_on:
       backend: { condition: service_started }
-    ports: ["80:80"]
+    # 80 被 IIS / 本机 Nginx 占用时：WEB_PORT=8081 docker compose ... up -d web
+    ports: ["${WEB_PORT:-80}:80"]
 
 volumes:
   mysql-data:
