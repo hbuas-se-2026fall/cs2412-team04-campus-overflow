@@ -57,3 +57,26 @@ npm run build
 - 同用户并发投票与“删除顶层评论/并发回复不留孤儿”已由 FlowIT 覆盖；Outbox 乱序、缓存代际、多实例时钟等场景仍需真实 MySQL/Redis 集成测试或故障注入验证。
 
 > **本地复跑留证（2026-11-29，W-104/W-105 补）**：在 main `93163a1`（PR #259 合并后，含 #256/#257 全部修复）本机全量 `mvn test` **BUILD SUCCESS**（JDK 25，`-Djacoco.skip=true -Dnet.bytebuddy.experimental=true` 本机兼容参数；正式口径仍以 CI Linux run [`46213510675`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/46213510675) 与合并后 develop 最新 run 为准）。
+
+## 四、2026-12-05 v1.1 并发与故障注入补充
+
+本轮按 Issue #282–#287 新增 6 条真实 MySQL/Redis IT，同时修复 `CampusOverflowFlowIT` 中 JDBC 轮询在 CI 上偶发的 `EmptyResultDataAccessException`：
+
+- Q-33 #282：悬赏发起人账户缺失，`REQUIRES_NEW` 子事务失败，采纳 +15 仍提交；
+- Q-35 #283：投票与回答删除交错，不给已删除回答计分；
+- Q-42 #284：失败 FLUSHING 批次合并只落库一次，已应用批次不回灌；
+- Q-45 #285：不同标签顺序并发创建不死锁，标签计数一致；
+- Q-56 #286：旧代际列表结果不能写入失效后的新代际缓存；
+- Q-59 #287：悬赏结算与采纳 +15 各只记一次流水。
+
+执行：
+
+```bash
+mvn -B -pl co-bootstrap -am verify -Dtest=none \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dit.test=CampusOverflowFlowIT -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+结果：**Tests run: 17, Failures: 0, Errors: 0, Skipped: 0**（原 11 条 + 本轮 6 条）。
+
+Q-33/Q-35/Q-42/Q-45/Q-56/Q-59 已从 `defects.md` §3.3 移入 §3.1；Q-68（对账完整性）与 Q-71（Outbox 跨模块顺序）仍保留为 v1.1，Q-64/Q-65 按 PO v1.0.3 决策接受风险。
