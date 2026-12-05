@@ -174,10 +174,17 @@ public class QuestionQueryService {
         throw new ForbiddenException("QA-3006", "无权查看此内容");
     }
 
-    /** 热门标签：limit 一律夹在 1–50，防止被传 100000 拖垮查询。 */
-    public List<TagView> popularTags(int limit) {
+    /**
+     * 热门标签：limit 一律夹在 1–50；同时按 viewer 的课程可见范围过滤。
+     * 匿名用户只能看到公开问题的标签；登录用户额外看到已加入课程的标签；管理员看全部。
+     */
+    public List<TagView> popularTags(int limit, Actor viewerOrNull) {
         int safeLimit = Math.min(Math.max(limit, MIN_TAG_LIMIT), MAX_TAG_LIMIT);
-        return readModel.popularTags(safeLimit);
+        boolean allCourses = viewerOrNull != null && viewerOrNull.isAdmin();
+        Set<Long> visibleCourseIds = viewerOrNull == null
+                ? Set.of()
+                : identity.courseIdsOfUser(viewerOrNull.userId());
+        return readModel.popularTags(safeLimit, allCourses, visibleCourseIds);
     }
 
     private QuestionSummaryView toSummary(QuestionRow row, UserSummary author, Set<Long> visibleAcceptedIds) {

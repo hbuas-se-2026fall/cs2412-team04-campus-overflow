@@ -267,12 +267,16 @@ class QuestionQueryServiceTest {
     }
 
     @Test
-    @DisplayName("热门标签：limit 被夹在 1–50 之间")
-    void popularTagsClampsLimit() {
+    @DisplayName("热门标签：limit 被夹在 1–50，并按 viewer 课程范围过滤")
+    void popularTagsClampsLimitAndScopesToViewer() {
         readModel.tags.addAll(List.of(new TagView("java", 30), new TagView("红黑树", 20), new TagView("mysql", 10)));
 
-        assertThat(service.popularTags(0)).hasSize(1);      // 0 → 1
-        assertThat(service.popularTags(-5)).hasSize(1);     // 负数 → 1
-        assertThat(service.popularTags(100)).hasSize(3);    // 100 → 50，但只有 3 条
+        assertThat(service.popularTags(0, ming)).hasSize(1);      // 0 → 1
+        assertThat(service.popularTags(-5, ming)).hasSize(1);     // 负数 → 1
+        assertThat(service.popularTags(100, ming)).hasSize(3);    // 100 → 50，但只有 3 条
+        assertThat(readModel.tagScopes).contains("false:[100]");
+
+        service.popularTags(20, null);
+        assertThat(readModel.tagScopes).contains("false:[]");
     }
 }

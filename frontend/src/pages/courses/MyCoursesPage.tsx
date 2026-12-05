@@ -54,7 +54,15 @@ export function MyCoursesPage() {
       {!error && courses !== null && courses.length > 0 && (
         <ul className="course-list">
           {courses.map((c) => (
-            <CourseCard key={c.id} course={c} authenticated onJoined={() => undefined} />
+            <CourseCard
+              key={c.id}
+              course={c}
+              authenticated
+              onJoined={() => undefined}
+              onLeft={(courseId) =>
+                setCourses((prev) => prev?.filter((course) => course.id !== courseId) ?? prev)
+              }
+            />
           ))}
         </ul>
       )}

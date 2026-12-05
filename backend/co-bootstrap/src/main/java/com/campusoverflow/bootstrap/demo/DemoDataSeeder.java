@@ -154,7 +154,14 @@ public class DemoDataSeeder implements ApplicationRunner {
                 什么时候需要旋转？双黑修复的终止条件是什么？
                 """, List.of("数据结构", "红黑树")));
 
-        log.info("演示数据初始化完成：管理员 admin01 / 教师 T2001 / 助教 TA3001 / 学生 2023001-2023003 / 待认证 SeedUser、TestStudent，密码 {}", PASSWORD);
+        // 公开问题：不挂课程，用于演示匿名访客也能浏览公开问题。
+        questions.post(hong, new PostQuestionCommand(null, "软件工程答辩前应该怎样准备演示？",
+                """
+                答辩前除了彩排，还应该准备哪些材料？如果现场网络不稳定，如何保证演示可以继续？
+                希望有经验的同学给一份可执行的检查清单。
+                """, List.of("软件工程", "答辩")));
+
+        log.info("演示数据初始化完成：管理员 admin01 / 教师 T2001 / 助教 TA3001 / 学生 2023001-2023003 / 待认证 SeedUser、TestStudent / 1 条公开问题，密码 {}", PASSWORD);
     }
     /**
      * 悬赏依赖异步 UserRegistered 事件创建声誉账户；演示环境启动时用短重试避免 REP-1002

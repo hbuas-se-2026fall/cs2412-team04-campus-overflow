@@ -63,10 +63,10 @@ describe('AdminUsersPage 禁用账号', () => {
     render(<AdminUsersPage />);
 
     expect(await screen.findByText('SeedUser')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '禁用' }));
+    fireEvent.click(screen.getByRole('button', { name: '永久封禁' }));
 
     await waitFor(() => expect(api.disableUser).toHaveBeenCalledWith(1));
-    expect(await screen.findByText(/已禁用 SeedUser/)).toBeInTheDocument();
+    expect(await screen.findByText(/已永久封禁 SeedUser/)).toBeInTheDocument();
   });
 
   it('已禁用账号显示状态且不再提供操作按钮', async () => {
@@ -93,7 +93,7 @@ describe('AdminUsersPage 禁用账号', () => {
 
     expect(await screen.findByText('TestStudent')).toBeInTheDocument();
     expect(screen.getByText('已禁用')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '禁用' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '永久封禁' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '认证' })).not.toBeInTheDocument();
   });
 
