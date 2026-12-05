@@ -85,13 +85,13 @@
 | Q-61 | 中 | 投影防御：晚到的 QuestionPosted 可把已删除问题重新插入搜索；编辑遇到缺失投影会静默丢失 | QuestionPosted 先查 Q&A 未删除；`updateText` 返回影响行数，0 行时用编辑事件+Q&A 信息重建 | 已修复（乱序根因在 OutboxRelay，跨模块） |
 | Q-62 | 低 | P4 按 `link` 删通知无索引，问题删除时全表扫描并持有大量 next-key lock | 新增 `V202611270002__notification_link_index.sql` | 已修复 |
 | Q-63 | 中 | P4 初始积分迁移把所有非零账户标记为“已发”；若账户是懒创建且注册事件仍在死信/待重放，会永久少 1000 | 迁移已合入；2026-11-27 在真实 MySQL 执行核对：非零账户缺 marker 0 条，8 个账户均有 marker（见下方记录）。仅覆盖本地 demo 库，生产历史快照不可得 | 已核对（本地真实 MySQL，2026-11-27） |
-| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | PO v1.0.3 决策：当前单实例可接受，v1.1 引入多实例前补全量 rebuild、独立锁与一致性测试，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | 接受风险（v1.0.3 PO 决策，v1.1 延后） |
+| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | **已修复**：默认 `days=0` 全量重建，`resetAll` 清理全部 `lb:week/month/term` key（含幽灵 key）；新增 Redis 独立锁 `lb:rebuild:lock`（token 校验释放），并发重建返回 REP-1008；管理端默认全量 | 已修复 |
 | Q-65 | 中 | 浏览量刷新锁 TTL 到期后，另一实例可把同一 FLUSHING 批次合并重放；A 的 DB 事务若 10 分钟后才提交会双计 | PO v1.0.3 决策：当前单实例可接受，v1.1 多实例前补故障注入 IT，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | 接受风险（v1.0.3 PO 决策，v1.1 延后） |
 | Q-66 | 低 | 回答/评论删除后已有通知不清（问题删除已清）；评论删除没有事件 | 记录为已知限制；要修需通知存 targetId 并补评论删除事件 | 接受风险（v1.0 产品容忍） |
 | Q-67 | 低 | 学生被提升为 TEACHER/TA 不补 1000 悬赏积分；课程级 TA 无积分 | **PO 决策（2026-11-29）：晋升补发一次/每用户每角色**——新增 `UserRoleChangedEvent`（identity-api）+ `AdminUserService.changeRole` 发布 + `ReputationEventHandlers.on(UserRoleChangedEvent)` 按 initialPoints 幂等补发（持久化 marker `role-promotion-points:{userId}:{role}` 防升降级刷分）；课程 TA 管理权仅对全局 TA/TEACHER 生效（canManageCourse 全局门禁）；**课程角色语义闭环（2026-11-29 二轮）**：`assignRole` 给全局 STUDENT 授予课程管理角色直接拒绝（新错误码 ID-1014，写入 docs/错误码.md），杜绝「不能管理、也不能撤销」的静默角色 | 已修复（PR #270） |
 | Q-72 | 高 | 管理员降级教师后课程权限未撤销：`changeRole` 只改 `id_user.role`+撤会话，`canManageCourse` 仍读课程成员表 TEACHER 行——被降级教师重新登录仍可改/删题、采纳/认证、发悬赏 | `IdentityApiImpl.canManageCourse` 增加全局角色门禁：管理须 ADMIN 或（全局 TEACHER/TA + 成员行 canManage）；`CourseService.assignRole` 创建人须当前仍是全局 TEACHER | 已修复（已合入 develop） |
 | Q-73 | 中 | 被降级教师的课程成员 TEACHER 行无法移除/降级（`CourseMember.changeRole` ID-1013 不变量 + 无移除接口），课程无法改派教师；权限已由 Q-72 读取门禁兜底 | 已实现 ADMIN 改派通道 + **课程成员生命周期接口**（2026-11-29）：`DELETE /api/v1/courses/{id}/members/{userId}`（本人退出/教师与 ADMIN 移除）、`CourseService.removeMember`、`CourseRepository.deleteMember`；课程 TEACHER 行受 ID-1015 保护（先改派后移除）；物理删行无须（退出/移除即删行）| 已修复（已合入 develop） |
-| Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | 净零账户缺失已修；其余记录为缺口 | 转 v1.1（对账完整性扩展） |
+| Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | **已修复**：`reconcileIntegrity()` 三类检查；账户新增 `granted_points`（V202612050001 回填）；新增指标 `co_reputation_negative_available`/`co_reputation_conservation_mismatches`/`co_reputation_award_mismatches`；`GET /api/v1/admin/reputation/reconciliation/integrity`；单测覆盖三类异常 | 已修复 |
 | Q-69 | 低 | `acceptedAt >= createdAt` 跨实例时钟偏差可能把合法采纳判旧；单实例 compose 不受影响 | 多实例部署需序列号/容忍窗口 | 接受风险（v1.0 单实例） |
 | Q-70 | 低 | 首账户创建在单 outbox 线程下安全；多实例/调度池 >1 时 read-modify-overwrite 可覆盖注册发放的 1000 | 当前单实例设计；多实例需原子 upsert | 接受风险（v1.0 单实例） |
 | Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | 转 v1.1（跨模块 Outbox 严格顺序） |
@@ -143,7 +143,9 @@
 | Q-56 | Issue #286；FlowIT Q56：旧代际列表结果在 invalidate 后不能写入新代际缓存 |
 | Q-57 | Issue #265；FlowIT Q57：在途采纳持有问题行锁，到期任务等待并放弃退款，悬赏最终 AWARDED |
 | Q-59 | Issue #287；FlowIT Q59：悬赏结算与采纳 +15 各只记一次流水 |
+| Q-64 | PR #301：全量 rebuild + `resetAll` + Redis 独立锁；`LeaderboardServiceTest` 6 条 |
 | Q-67 | PR #270 已合入 develop |
+| Q-68 | PR #301：`reconcileIntegrity()` 三类检查 + 指标 + 管理端接口；`ReconciliationServiceTest` 8 条 |
 | Q-72 | 已合入 develop（全局角色门禁） |
 | Q-73 | 已合入 develop（课程成员生命周期接口） |
 
@@ -153,7 +155,6 @@
 | --- | --- |
 | Q-11 | 多实例/崩溃重复计浏览量；v1.0 为单实例 compose，不启用多实例 |
 | Q-29 | 多实例刷新锁误删；同上，单实例部署 |
-| Q-64 | 排行榜部分 rebuild 会丢分；v1.0.3 PO 决策接受，v1.1 多实例前补全量 rebuild/独立锁，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) |
 | Q-65 | 浏览量刷新锁 TTL 崩溃窗口双计；v1.0.3 PO 决策接受，v1.1 多实例前补故障注入 IT，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) |
 | Q-66 | 回答/评论删除后旧通知不清；低严重度，v1.0 产品容忍 |
 | Q-69 | 跨实例时钟偏差判旧采纳；v1.0 单实例，接受 |

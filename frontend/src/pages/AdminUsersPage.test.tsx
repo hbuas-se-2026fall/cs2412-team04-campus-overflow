@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminUsersPage } from './AdminUsersPage';
 import { api } from '../api';
 
-vi.mock('../auth', () => ({
+vi.mock('../auth-context', () => ({
   useAuth: () => ({ me: { id: 99, role: 'ADMIN' } }),
 }));
 

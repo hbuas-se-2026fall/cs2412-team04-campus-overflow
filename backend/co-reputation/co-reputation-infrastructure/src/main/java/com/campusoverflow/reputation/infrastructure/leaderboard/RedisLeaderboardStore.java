@@ -66,6 +66,19 @@ public class RedisLeaderboardStore implements LeaderboardStore {
     }
 
     @Override
+    public int resetAll() {
+        // 只匹配三个榜单前缀；lb:rebuild:lock 不在其中。
+        Set<String> keys = redis.keys("lb:week:*");
+        keys.addAll(redis.keys("lb:month:*"));
+        keys.addAll(redis.keys("lb:term:*"));
+        if (keys.isEmpty()) {
+            return 0;
+        }
+        Long deleted = redis.delete(keys);
+        return deleted == null ? 0 : deleted.intValue();
+    }
+
+    @Override
     public List<Entry> top(LeaderboardPeriod period, Instant at, int limit) {
         String key = switch (period) {
             case WEEK -> "lb:week:" + AcademicTerm.weekKey(at);

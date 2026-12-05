@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth';
+import { useAuth } from './auth-context';
+import { AuthProvider } from './auth';
 import { MyReputationRedirect, RequireAdmin, RequireAuth } from './guards';
 import { api } from './api';
 import { errorMessage } from './errors';
@@ -72,7 +73,9 @@ function Header() {
       <div className="spacer" />
       {me ? (
         <div className="user">
-          <span>{me.displayName}</span>
+          <Link to="/me/reputation" title="个人主页与资料">
+            {me.displayName}
+          </Link>
           <span className="role">{me.role}</span>
           {/* 审计 2-8：退出失败要给出提示，不能静默（未捕获的 rejection 会被当成没反应） */}
           <button

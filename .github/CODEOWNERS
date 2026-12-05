@@ -1,23 +1,27 @@
-# CODEOWNERS —— 按目录指定负责人，PR 自动请求对应评审人
-# 语法：目录路径 + 一个或多个 GitHub 用户名（@前缀），后出现的规则优先级更高
+# CODEOWNERS —— 按上下文与职责指定负责人，PR 自动请求对应评审人（V3 §7.5.1）
+# 语法：目录路径 + 两位以上 GitHub 用户名（@前缀），确保作者之外总有其他 Code Owner 可审批
 
 # 全局兜底：任何未被下面规则匹配的改动，至少通知两位 SM
 * @cmz666-BOT @Liujunfeng520
 
-# 协作与流程配置（CODEOWNERS、Issue/PR 模板、工作流）：两位 SM
-/.github/ @cmz666-BOT @Liujunfeng520
+# 协作与流程配置（CODEOWNERS、Issue/PR 模板、工作流）：PO + 两位 SM
+/.github/ @2123345397-star @Liujunfeng520 @cmz666-BOT
 
-# 文档与团队规则：SM-B 陈明哲
-/docs/ @cmz666-BOT
+# 文档与团队规则：PO + SM
+/docs/ @2123345397-star @cmz666-BOT
 
-# 后端服务：房国栋、青岑
-/backend/ @2177023844 @qing963666
+# 后端四大限界上下文 + 共享内核 + 装配层（按主责人 + 互审搭档配置）
+/backend/co-identity/ @2123345397-star @qing963666
+/backend/co-qa/ @Liujunfeng520 @qing963666
+/backend/co-reputation/ @cmz666-BOT @2123345397-star
+/backend/co-discovery/ @qing963666 @2177023844
+/backend/co-shared-kernel/ @cmz666-BOT @Liujunfeng520
+/backend/co-bootstrap/ @Liujunfeng520 @qing963666
 
-# 前端：青岑
-/frontend/ @qing963666
+# 前端：房国栋 + 青岑
+/frontend/ @2177023844 @qing963666
 
-# 部署与 CI/CD：刘俊琒
-/deploy/ @Liujunfeng520
-
-# HTTP 脚本与压测：刘俊琒
-/http/ @Liujunfeng520
+# 部署、脚本与压测：刘俊琒 + 陈明哲
+/deploy/ @Liujunfeng520 @cmz666-BOT
+/http/ @Liujunfeng520 @qing963666
+/scripts/ @Liujunfeng520 @cmz666-BOT

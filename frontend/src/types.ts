@@ -40,8 +40,8 @@ export interface Me {
   email: string;
   role: Role;
   verified: boolean;
-  college?: string;
-  className?: string;
+  college?: string | null;
+  className?: string | null;
   courses: { id: number; code: string; name: string; term: string; teacherName: string }[];
 }
 
@@ -169,4 +169,18 @@ export interface Bounty {
   expiresAt: string;
   winnerId?: number | null;
   answerId?: number | null;
+}
+
+/** 管理端对账结果：声誉账户值 vs 账本求和（后端 ReconciliationService.Mismatch） */
+export interface ReconcileMismatch {
+  userId: number;
+  accountReputation: number;
+  ledgerSum: number;
+}
+
+/** 管理端对账结果：冻结积分 vs 未结悬赏总额（后端 ReconciliationService.PointsMismatch） */
+export interface PointsMismatch {
+  userId: number;
+  frozenPoints: number;
+  openBountyPoints: number;
 }

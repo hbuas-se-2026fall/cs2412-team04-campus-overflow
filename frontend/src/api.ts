@@ -5,6 +5,8 @@ import type {
   CourseMember,
   CourseRole,
   LeaderboardEntry,
+  PointsMismatch,
+  ReconcileMismatch,
   LedgerEntry,
   Me,
   Notification,
@@ -92,6 +94,7 @@ export const api = {
     request<Me>('POST', '/v1/auth/login', { username, password }),
   logout: () => request<void>('POST', '/v1/auth/logout'),
   me: () => get<Me>('/v1/auth/me'),
+  updateProfile: (body: { college: string; className: string }) => request<Me>('PATCH', '/v1/users/me', body),
 
   questions: (page = 1, courseId?: number, size = 20) =>
     get<Page<QuestionSummary>>(
@@ -200,6 +203,14 @@ export const api = {
     role: Role;
     college?: string;
   }) => request<{ id: number }>('POST', '/v1/admin/users', body),
+  /** 管理：立即执行声誉对账（account.reputation vs 账本求和） */
+  adminReconcile: () => get<ReconcileMismatch[]>('/v1/admin/reputation/reconciliation'),
+  /** 管理：立即执行积分对账（frozen_points vs OPEN 悬赏） */
+  adminReconcilePoints: () => get<PointsMismatch[]>('/v1/admin/reputation/reconciliation/points'),
+  /** 管理：用声誉账本重建周/月/学期排行榜（days<=0 表示全量重放） */
+  adminRebuildLeaderboard: (days = 200) =>
+    request<{ replayed: number; days: number }>('POST', `/v1/admin/leaderboard/rebuild?days=${days}`, {}),
+
   changeRole: (userId: number, role: Role) =>
     request<void>('PUT', `/v1/admin/users/${userId}/role`, { role }),
   /** 禁用违规账号（T4-02）：后端会同时撤销该账号的会话 */

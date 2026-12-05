@@ -115,4 +115,28 @@ class UserTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("邮箱");
     }
+
+    @Test
+    void updateProfileUpdatesCollegeAndClassNameAndNormalizesBlank() {
+        User u = newStudent();
+        u.updateProfile("  软件学院  ", " 软工2302 ");
+        assertThat(u.college()).isEqualTo("软件学院");
+        assertThat(u.className()).isEqualTo("软工2302");
+
+        u.updateProfile("   ", null);
+        assertThat(u.college()).isNull();
+        assertThat(u.className()).isNull();
+    }
+
+    @Test
+    void updateProfileRejectsOver50CharactersWithErrorCodes() {
+        User u = newStudent();
+        String fiftyOne = "院".repeat(51);
+        assertThatThrownBy(() -> u.updateProfile(fiftyOne, "软工2301"))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("ID-1008");
+        assertThatThrownBy(() -> u.updateProfile("软件学院", fiftyOne))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("ID-1009");
+    }
 }
