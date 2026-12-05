@@ -10,9 +10,9 @@
 
 | PBI | 用户故事 | 优先级 | SP | Issue | 决策 | 处置 |
 | --- | --- | --- | ---: | --- | --- | --- |
-| PB-41 | 个人资料查看与修改 | Could | 3 | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) | **v1.0.0 不做**（仅保留查看） | 移入 v1.1 候选；Issue 留决策评论 |
-| PB-43 | 通知红点 SSE 实时刷新 | Could | 5 | [#69](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/69) | **v1.0.0 不做** | 移入 v1.1 候选；SSE 基础设施另立 tech-debt |
-| PB-45 | 问题列表压测与缓存 | Could | 3 | [#71](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/71) | **缓存已在，压测不做** | 拆分为「已交付」+「压测」两部分，压测转 tech-debt |
+| PB-41 | 个人资料查看与修改 | Could | 3 | [#67](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/67) | **v1.0.0 不做；v1.0.4 增量已补齐**（学院/班级修改） | 2026-12-05 PO 补齐 `PATCH /api/v1/users/me` 与本人主页编辑（不改昵称/邮箱，无唯一性回归风险） |
+| PB-43 | 通知红点 SSE 实时刷新 | Could | 5 | [#69](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/69) | **v1.0.0 不做** | 归入 Milestone `v1.1` 候选；SSE 基础设施另立 tech-debt |
+| PB-45 | 问题列表压测与缓存 | Could | 3 | [#71](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/71) | **缓存已在，压测不做** | 归入 Milestone `v1.1` 候选；压测转 tech-debt |
 
 合计 **11 SP** 从 S4 迭代移出：S4 计划 26 SP（PB-40～PB-47），实际交付 **15 SP**，与 [`sprint-4.md`](../scrum/sprint-4.md) 的发布范围一致。
 

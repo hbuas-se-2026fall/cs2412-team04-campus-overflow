@@ -20,7 +20,7 @@
 - 演示视频（**5:00，1280×870，十段字幕分镜**）：[`demo-v1.0.0-5min.mp4`](demo-v1.0.0-5min.mp4)（分镜见 [`05-demo-script.md`](05-demo-script.md) §5.3）
 - 早期短版演示视频（55s，1280×800）：[`demo-v1.0.0.webm`](demo-v1.0.0.webm)
 - 彩排排期与计时：[`rehearsal-log.md`](rehearsal-log.md)
-- 青岑彩排计时稿：[`rehearsal-qingcen.md`](rehearsal-qingcen.md)
+- 个人彩排计时稿：[魏志国](rehearsal-weizhiguo.md)、[青岑](rehearsal-qingcen.md)、[刘俊琒](rehearsal-liujunfeng.md)
 - 个人总结：[陈明哲](personal-summary-chenmingzhe.md)、[青岑](personal-summary-qingcen.md)、[魏志国](personal-summary-weizhiguo.md)、[刘俊琒](personal-summary-liujunfeng.md)、[房国栋](personal-summary-fangguodong.md)
 - DDD 原文：[`docs/ddd/`](../ddd/)（上下文映射、事件风暴、词汇表）
 - ADR 原文：[`docs/adr/`](../adr/README.md)（含 ADR-010 禁用账号与会话清理）
