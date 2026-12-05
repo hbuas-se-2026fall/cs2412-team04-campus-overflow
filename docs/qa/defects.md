@@ -94,7 +94,7 @@
 | Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | 净零账户缺失已修；其余记录为缺口 | 转 v1.1（对账完整性扩展） |
 | Q-69 | 低 | `acceptedAt >= createdAt` 跨实例时钟偏差可能把合法采纳判旧；单实例 compose 不受影响 | 多实例部署需序列号/容忍窗口 | 接受风险（v1.0 单实例） |
 | Q-70 | 低 | 首账户创建在单 outbox 线程下安全；多实例/调度池 >1 时 read-modify-overwrite 可覆盖注册发放的 1000 | 当前单实例设计；多实例需原子 upsert | 接受风险（v1.0 单实例） |
-| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | 转 v1.1（跨模块 Outbox 严格顺序） |
+| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | **已修复（2026-12-05，SM-A）**：顺序边界收敛到 `partition_key` 分区，按「分区内只认领最老未投递行」判定，批次外新事件无法越过（`migration V202612050001` + `OutboxRelay`）；死信按分区隔离并可用 `replayDeadLetters` 重放，消费者幂等仍由 `processed_event` 保证；回归见 `OutboxRelayOrderingIT` |
 
 > **Q-63 人工核对记录（2026-11-27，`co-mysql-dev` 真实 MySQL 8）**：
 > 查询「非零账户但无 initial-points marker」返回 0 行；全量 8 个账户（含 T2001/TA3001 1000 分、学生声誉分）均 `has_marker=YES`。原始输出见 [`logs/q63-initial-points-check-2026-11-27.log`](logs/q63-initial-points-check-2026-11-27.log)。以下 SQL 保留用于复核：
@@ -164,7 +164,7 @@
 | Q-56 | `READ_COMMITTED` 代码已改，MySQL/缓存交错 IT 未做；跟踪 [#286](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/286) |
 | Q-59 | 结算顺序代码已改，Spring+MySQL 脏账户 IT 未做；跟踪 [#287](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/287) |
 | Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展；跟踪 [#288](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/288) |
-| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
+| Q-71 | 已由 SM-A 在 v1.1 修复（分区严格顺序 + 死信隔离 + `OutboxRelayOrderingIT`）；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
 
 ### 3.4 本轮测试证据
 

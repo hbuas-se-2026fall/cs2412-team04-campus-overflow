@@ -10,4 +10,10 @@ import java.time.Instant;
  */
 public record CommentPostedEvent(String eventId, Instant occurredAt, long commentId, long questionId, long authorId,
                                  String body) implements IntegrationEvent {
+
+    /** 评论的 @提及解析依赖问题已发布，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }
