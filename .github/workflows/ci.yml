@@ -78,6 +78,14 @@ jobs:
             grep -E "<<< (FAILURE|ERROR)!" "$f" | head -4 | while IFS= read -r line; do
               echo "::error title=失败用例::$line"
             done
+            # 根因：优先取最后一个 Caused by（最内层原因），没有就取失败用例下一行的异常消息
+            cause=$(grep -E "^Caused by:" "$f" | tail -1 | sed 's/^Caused by: *//' | cut -c1-400)
+            if [ -z "$cause" ]; then
+              cause=$(awk '/<<< (FAILURE|ERROR)!$/{getline; print; exit}' "$f" | cut -c1-400)
+            fi
+            if [ -n "$cause" ]; then
+              echo "::error title=根因 $(basename "$f" .txt)::$cause"
+            fi
             # 前 40 行通常就含断言差异 / 异常栈首因，同步打到日志里便于人工复制
             echo "----- $f （前 40 行） -----"
             head -40 "$f"
