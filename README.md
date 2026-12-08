@@ -303,6 +303,7 @@ docs/
 | --- | --- |
 | `localhost:5173` 拒绝连接 | 确认 `npm run dev` 的终端还开着；改用终端打印的地址，或 `http://127.0.0.1:5173/` |
 | 登录 403 / CSRF 校验失败 | 刷新页面重新取 `XSRF-TOKEN`；不要手工构造 Cookie |
+| Windows 上 `format:check` 报 `Delete ␍`（约 33 个未改动文件） | 工作区是历史 CRLF 检出：按 [`docs/dev/line-endings.md`](docs/dev/line-endings.md) 做一次重新检出（`git checkout-index -a -f`） |
 | 搜索单字返回 422 `DIS-1001` | 中文 ngram 最小长度为 2，改用两个及以上字符 |
 | 中文搜索无结果 | 必须使用 compose 里的 MySQL（`ngram_token_size=2`），并等待 outbox 投影完成 |
 | 声誉或通知没变化 | 走事务性发件箱异步投递，检查 `outbox_event.last_error` |

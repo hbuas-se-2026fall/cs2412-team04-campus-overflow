@@ -32,10 +32,13 @@ public class OutboxIntegrationEventPublisher implements IntegrationEventPublishe
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(IntegrationEvent event) {
         try {
+            // partition_key 决定投递顺序边界（同分区严格按 id 顺序，见 OutboxRelay）：同一聚合的事件共用同一个值。
             jdbc.update("""
-                    INSERT INTO outbox_event (event_id, event_type, payload, occurred_at, created_at, attempts)
-                    VALUES (?, ?, ?, ?, ?, 0)
-                    """, event.eventId(), event.getClass().getName(), mapper.writeValueAsString(event),
+                    INSERT INTO outbox_event (partition_key, event_id, event_type, payload, occurred_at,
+                                              created_at, attempts)
+                    VALUES (?, ?, ?, ?, ?, ?, 0)
+                    """, event.partitionKey(), event.eventId(), event.getClass().getName(),
+                    mapper.writeValueAsString(event),
                     UtcTime.toDb(event.occurredAt()), UtcTime.toDb(clock.instant()));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("事件序列化失败: " + event.getClass().getSimpleName(), e);
