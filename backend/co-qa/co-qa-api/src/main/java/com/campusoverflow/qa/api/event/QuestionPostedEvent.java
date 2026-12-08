@@ -11,4 +11,10 @@ import java.util.List;
  */
 public record QuestionPostedEvent(String eventId, Instant occurredAt, long questionId, long authorId, Long courseId,
                                   String title, String plainText, List<String> tags) implements IntegrationEvent {
+
+    /** 同一问题的发布/编辑/删除/回答必须保序，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }

@@ -96,6 +96,9 @@ co:
     poll-interval-ms: 500
     batch-size: 100
     max-attempts: 10
+    # block（默认）：分区死信冻结该分区，等人工重放，顺序保证不打折；
+    # skip：跨过死信继续推进该分区，牺牲该事件的顺序换取可用性。
+    dead-letter-policy: block
     cleanup-cron: "0 0 4 * * *"
   qa:
     view-flush-interval-ms: 60000

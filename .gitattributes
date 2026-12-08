@@ -1,0 +1,63 @@
+# 统一行尾：仓库内一律 LF，Windows 检出也强制 LF。
+# 背景：Windows 默认 core.autocrlf=true 会把文件检出成 CRLF，而 frontend/.prettierrc 的
+# endOfLine=lf 只认 LF，导致在 Windows 上 `npm run format:check` 对 33 个未改动的源文件误报。
+# 该文件生效后，`git add --renormalize .` 一次性把索引与工作区对齐到 LF。
+* text=auto eol=lf
+
+# 文本类型（显式声明，避免不同 Git 版本对 text=auto 的二进制启发式判定不一致）
+*.java     text eol=lf
+*.kt       text eol=lf
+*.xml      text eol=lf
+*.sql      text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.json     text eol=lf
+*.md       text eol=lf
+*.txt      text eol=lf
+*.properties text eol=lf
+*.js       text eol=lf
+*.mjs      text eol=lf
+*.cjs      text eol=lf
+*.ts       text eol=lf
+*.tsx      text eol=lf
+*.jsx      text eol=lf
+*.css      text eol=lf
+*.html     text eol=lf
+*.sh       text eol=lf
+*.http     text eol=lf
+*.conf     text eol=lf
+*.Dockerfile text eol=lf
+Dockerfile text eol=lf
+
+# Windows 原生脚本保持 CRLF：Windows PowerShell 5.1 对无 BOM 的 LF .ps1 仍可执行，
+# 但 .bat/.cmd 的 label 与多行解析在 LF 下会出错，故统一 CRLF。
+*.ps1      text eol=crlf
+*.psm1     text eol=crlf
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+
+# 二进制：不参与行尾转换与文本 diff
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.gif      binary
+*.ico      binary
+*.webp     binary
+*.pdf      binary
+*.zip      binary
+*.gz       binary
+*.jar      binary
+*.war      binary
+*.class    binary
+*.woff     binary
+*.woff2    binary
+*.ttf      binary
+*.eot      binary
+*.mp4      binary
+*.xlsx     binary
+*.docx     binary
+*.pptx     binary
+
+# 生成物：折叠 diff，减少评审噪音
+package-lock.json            -diff linguist-generated=true
+frontend/package-lock.json   -diff linguist-generated=true
