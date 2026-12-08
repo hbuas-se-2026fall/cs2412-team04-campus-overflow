@@ -12,4 +12,10 @@ import java.time.Instant;
 
 public record VoteCastEvent(String eventId, Instant occurredAt, String targetType, long targetId, long targetAuthorId,
                             long voterId, long questionId, int oldValue, int newValue) implements IntegrationEvent {
+
+    /** 同一问题的票数投影必须按投票先后累加，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }

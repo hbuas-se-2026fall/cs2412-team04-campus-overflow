@@ -10,4 +10,10 @@ import java.time.Instant;
 public record AnswerEndorsedEvent(String eventId, Instant occurredAt, long answerId, long questionId,
                                   long answerAuthorId, long endorserId, String questionTitle)
         implements IntegrationEvent {
+
+    /** 认证依赖回答已存在，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }
