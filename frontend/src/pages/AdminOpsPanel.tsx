@@ -76,7 +76,7 @@ export function AdminOpsPanel() {
     <section className="admin-ops">
       <h3>运维操作</h3>
       <p className="muted">
-        对账只读、不改数据；重建会**先清空**对应周期的排行榜 key，再按声誉账本重放，属可恢复操作。
+        对账只读、不改数据；重建会<b>先清空</b>对应周期的排行榜 key，再按声誉账本重放，属可恢复操作。
       </p>
 
       <div className="admin-actions">
