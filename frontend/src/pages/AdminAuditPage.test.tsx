@@ -82,9 +82,7 @@ describe('AdminAuditPage 完整审计页', () => {
   });
 
   it('加载失败显示错误，重试后恢复', async () => {
-    vi.mocked(api.adminAudit)
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockResolvedValueOnce(pageOf(1));
+    vi.mocked(api.adminAudit).mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(pageOf(1));
     renderPage();
 
     expect(await screen.findByText(/审计加载失败/)).toBeInTheDocument();

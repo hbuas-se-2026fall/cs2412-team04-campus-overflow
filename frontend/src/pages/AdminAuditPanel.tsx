@@ -56,9 +56,7 @@ export function AdminAuditPanel() {
       {!error && loading && <p className="muted">审计加载中…</p>}
       {!error && !loading && data?.items.length === 0 && <p className="muted">暂无审计记录。</p>}
 
-      {!error && !loading && data && data.items.length > 0 && (
-        <AuditTable items={data.items} />
-      )}
+      {!error && !loading && data && data.items.length > 0 && <AuditTable items={data.items} />}
     </section>
   );
 }
