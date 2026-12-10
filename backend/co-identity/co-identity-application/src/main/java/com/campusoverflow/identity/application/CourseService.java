@@ -118,25 +118,23 @@ public class CourseService {
     }
 
     /**
-     * 管理员改派：先降级原教师（全局 TA/TEACHER 保留 TA，其他转 STUDENT），再提升新教师，
+     * 管理员改派：先降级原教师（BUG-007：课程成员行统一降为 TA），再提升新教师，
      * 最后同步课程 teacher_id。旧教师降级后即可通过 removeMember 移除。
      */
     private void transferTeacher(Actor actor, Course course, CourseMember newTeacher) {
         long oldTeacherId = course.teacherId();
         courses.findMember(course.id(), oldTeacherId).ifPresent(oldMember -> {
             if (oldMember.role() == CourseRole.TEACHER && oldMember.userId() != newTeacher.userId()) {
-                User oldUser = users.findById(oldTeacherId).orElse(null);
-                CourseRole demoted = oldUser != null
-                        && (oldUser.role() == Role.TEACHER || oldUser.role() == Role.TA)
-                        ? CourseRole.TA : CourseRole.STUDENT;
-                oldMember.adminChangeRole(demoted);
+                oldMember.adminChangeRole(CourseRole.TA);
                 courses.saveMember(oldMember);
             }
         });
         newTeacher.adminChangeRole(CourseRole.TEACHER);
         courses.saveMember(newTeacher);
         course.transferTeacher(newTeacher.userId());
-        courses.updateTeacher(course.id(), newTeacher.userId());
+        // BUG-007：通过放开 save 对 teacherId 的更新落库，而不是专用 updateTeacher。
+        courses.save(course);
+        // #311：保留教师改派审计。
         audit.record("COURSE_TEACHER_TRANSFERRED", actor.userId(), "COURSE", String.valueOf(course.id()),
                 "teacher " + oldTeacherId + " -> " + newTeacher.userId());
     }
