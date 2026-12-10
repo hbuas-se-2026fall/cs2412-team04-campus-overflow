@@ -28,6 +28,12 @@ describe('errorMessage 业务码映射', () => {
     expect(errorMessage(new ApiError(400, 'SYS-999', '工号格式不正确'))).toBe('工号格式不正确');
   });
 
+  it('AUTH-401 登录失败优先显示具体原因，不误报会话过期', () => {
+    expect(errorMessage(new ApiError(401, 'AUTH-401', '账号或密码错误'))).toBe('账号或密码错误');
+    // 真正的会话过期仍保留友好文案
+    expect(errorMessage(new ApiError(401, 'AUTH-401', '请先登录'))).toBe('登录已过期，请重新登录');
+  });
+
   it('fetch 失败等英文 Error 统一翻成中文', () => {
     expect(errorMessage(new Error('Failed to fetch'))).toBe('网络异常，请检查网络后重试');
     expect(errorMessage(new Error('NetworkError when attempting to fetch resource.'))).not.toContain(
