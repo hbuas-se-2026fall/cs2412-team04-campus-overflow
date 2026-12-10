@@ -14,7 +14,7 @@ import type { CourseMember, CourseRole } from '../../types';
  *   PUT    /v1/courses/{id}/members/{userId}  → 204（body: { role: STUDENT|TA|TEACHER }）
  *   DELETE /v1/courses/{id}/members/{userId}  → 204（本人退出 / 教师或管理员移除）
  *
- * 权限：课程教师（含全局 TA 被改派的课程教师）与 ADMIN 可编辑；课程 TA 只读。
+ * 权限：课程教师（含全局 TA 被改派的课程教师）与 ADMIN 可写；课程 TA/学生只读。
  * 管理员把成员设为 TEACHER 时，后端会自动转交课程教师并降级旧教师；成功后整表重载。
  */
 
@@ -33,14 +33,24 @@ export function CourseManagePage() {
   const courseId = Number.isInteger(parsed) && parsed > 0 ? parsed : Number.NaN;
 
   const [members, setMembers] = useState<CourseMember[] | null>(null);
+  // 两类错误分开：loadError 才是「列表拿不到」，操作失败不该把成员表藏起来
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [savingId, setSavingId] = useState<number | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
 
+  const isAdmin = me?.role === 'ADMIN';
   const myMember = members?.find((m) => m.userId === me?.id) ?? null;
-  const canManage = Boolean(me) && (me?.role === 'ADMIN' || myMember?.role === 'TEACHER');
+  // 权限按课程成员行判断：全局教师只对自己任课的课程可写；改派后的 TA 课程教师也可写。
+  const canWrite = Boolean(me) && (isAdmin || myMember?.role === 'TEACHER');
+  const lockedReason = (member: CourseMember) => {
+    if (!canWrite) return '只读';
+    if (member.role === 'TEACHER') {
+      return isAdmin ? '请任命其他成员为新教师，不能直接降级当前教师' : '不能修改自己的课程角色';
+    }
+    return '';
+  };
 
   const load = useCallback(() => {
     if (!Number.isFinite(courseId)) {
@@ -68,8 +78,6 @@ export function CourseManagePage() {
         ? `原教师 ${currentTeacher.displayName} 会自动转为助教（全局学生则转为学生）。`
         : '课程教师将转交给该成员。';
       if (!confirmDestructive(`确认将 ${member.displayName} 设为课程教师？${transferNote}`)) return;
-    } else if (member.role === 'TEACHER') {
-      if (!confirmDestructive(`确认将 ${member.displayName} 从课程教师改为${roleLabel(role)}？`)) return;
     }
 
     setSavingId(member.userId);
@@ -82,7 +90,7 @@ export function CourseManagePage() {
           ? `已将 ${member.displayName} 设为课程教师，原教师已自动转交`
           : `已将 ${member.displayName} 设为${roleLabel(role)}`,
       );
-      // 改派会同时影响旧教师行，必须重载；普通角色就地更新即可
+      // 课程只允许一位教师：改派会同时影响旧教师行，必须整体重载
       if (role === 'TEACHER' || member.role === 'TEACHER') {
         load();
       } else {
@@ -120,21 +128,16 @@ export function CourseManagePage() {
       </div>
 
       {notice && <p className="ok">{notice}</p>}
-      {actionError && (
-        <p className="error" role="alert">
-          操作失败：{actionError}
-        </p>
+      {/* 操作失败只在顶部提示，成员表继续显示，用户可以就地重试 */}
+      {actionError && <p className="error">操作失败：{actionError}</p>}
+      {!canWrite && members !== null && (
+        <p className="muted">当前账号为只读角色（助教/学生），只能查看成员，不能任命或移除。</p>
       )}
-
       {loadError && (
         <div>
           <p className="error">加载失败：{loadError}</p>
           <button onClick={load}>重试</button>
         </div>
-      )}
-
-      {!loadError && members !== null && !canManage && (
-        <p className="muted">只读：只有课程教师或管理员可以调整成员角色。</p>
       )}
 
       {!loadError && members === null && <p className="muted">成员加载中…</p>}
@@ -160,11 +163,12 @@ export function CourseManagePage() {
               <MemberRow
                 key={m.userId}
                 member={m}
-                canManage={canManage}
-                canTransferTeacher={me?.role === 'ADMIN'}
-                isSelf={m.userId === me?.id}
                 saving={savingId === m.userId}
                 removing={removingId === m.userId}
+                canAssign={canWrite && m.role !== 'TEACHER'}
+                canRemove={canWrite && m.role !== 'TEACHER'}
+                allowTeacherRole={isAdmin}
+                lockedReason={lockedReason(m)}
                 onAssign={(role) => void assign(m, role)}
                 onRemove={() => void remove(m)}
               />
@@ -183,68 +187,62 @@ export function CourseManagePage() {
 
 function MemberRow({
   member,
-  canManage,
-  canTransferTeacher,
-  isSelf,
   saving,
   removing,
+  canAssign,
+  canRemove,
+  allowTeacherRole,
+  lockedReason,
   onAssign,
   onRemove,
 }: {
   member: CourseMember;
-  canManage: boolean;
-  canTransferTeacher: boolean;
-  isSelf: boolean;
   saving: boolean;
   removing: boolean;
+  canAssign: boolean;
+  canRemove: boolean;
+  /** 只有 ADMIN 能把成员任命为课程 TEACHER（完整改派） */
+  allowTeacherRole: boolean;
+  /** 非空时该行只读，并显示原因（自己 / 助教只读） */
+  lockedReason: string;
   onAssign: (role: CourseRole) => void;
   onRemove: () => void;
 }) {
   const [role, setRole] = useState<CourseRole>(member.role);
   useEffect(() => setRole(member.role), [member.role]);
 
-  const lockedTeacher = member.role === 'TEACHER' && (isSelf || !canTransferTeacher);
-  const selectableRoles = canTransferTeacher ? ROLES : ROLES.filter((r) => r.value !== 'TEACHER');
-
   return (
     <tr>
       <td>{member.displayName}</td>
       <td>{roleLabel(member.role)}</td>
       <td>
-        {!canManage ? (
-          <span className="muted">只读</span>
-        ) : lockedTeacher ? (
-          <span className="muted">
-            当前教师不可在此降级{canTransferTeacher ? '，请任命其他成员为新教师' : ''}
-          </span>
-        ) : (
-          <div className="admin-actions">
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as CourseRole)}
-              disabled={saving}
-              aria-label={`${member.displayName} 的课程角色`}
-            >
-              {selectableRoles.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-            <button
-              className="primary"
-              disabled={saving || removing || role === member.role}
-              onClick={() => onAssign(role)}
-            >
-              {saving ? '保存中…' : '任命'}
+        <div className="admin-actions">
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as CourseRole)}
+            disabled={saving || !canAssign}
+            aria-label={`${member.displayName} 的课程角色`}
+          >
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value} disabled={r.value === 'TEACHER' && !allowTeacherRole}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <button
+            className="primary"
+            disabled={saving || removing || !canAssign || role === member.role}
+            onClick={() => onAssign(role)}
+          >
+            {saving ? '保存中…' : '任命'}
+          </button>
+          {canRemove && member.role !== 'TEACHER' && (
+            <button className="danger" disabled={saving || removing} onClick={onRemove}>
+              {removing ? '移除中…' : '移除'}
             </button>
-            {member.role !== 'TEACHER' && (
-              <button className="danger" disabled={saving || removing} onClick={onRemove}>
-                {removing ? '移除中…' : '移除'}
-              </button>
-            )}
-          </div>
-        )}
+          )}
+          {lockedReason && <span className="muted">{lockedReason}</span>}
+        </div>
       </td>
     </tr>
   );

@@ -30,8 +30,6 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
   const [failed, setFailed] = useState(false);
 
   const joined = Boolean(course.myRole) || justJoined;
-  // 课程教师与管理员能进管理页；课程 TA 只读，不再展示一个点了会 403 的入口。
-  const canManage = me !== null && (me.role === 'ADMIN' || course.myRole === 'TEACHER');
 
   const join = async () => {
     if (!authenticated) {
@@ -117,11 +115,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
             加入后查看课程问题
           </button>
         )}
-        {/* 课程教师/管理员才有成员管理入口；管理员即使未加入课程也要能看到 */}
-        {canManage && (
-          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>
-            {me?.role === 'ADMIN' ? '管理课程' : '管理成员'}
-          </button>
+        {/* 入口显隐（BUG-008）：课程内教师、或全局管理员（管理员通常未加入课程，myRole 为空）。
+            助教（TA）不显示入口——助教在管理页是只读角色，避免出现「能进但不能操作」的入口。
+            真正的权限判定仍在后端，非管理者访问会被 403。按钮文案统一为「管理课程」。 */}
+        {(course.myRole === 'TEACHER' || me?.role === 'ADMIN') && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理课程</button>
         )}
         {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派；这里不显示退出按钮 */}
         {joined && course.myRole !== 'TEACHER' && (

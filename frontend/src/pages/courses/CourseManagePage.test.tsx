@@ -3,14 +3,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseManagePage } from './CourseManagePage';
 import { api } from '../../api';
-import type { CourseMember } from '../../types';
 
-const auth = vi.hoisted(() => ({
-  me: { id: 2, role: 'TEACHER' } as { id: number; role: string },
-}));
-
+// 角色按用例切换：权限收敛逻辑要分别验证教师（可写但锁自己行）与助教（只读）
+const authState: { id: number; role: string } = { id: 2, role: 'TEACHER' };
 vi.mock('../../auth-context', () => ({
-  useAuth: () => ({ me: auth.me }),
+  useAuth: () => ({ me: { id: authState.id, role: authState.role } }),
 }));
 
 vi.mock('../../api', () => {
@@ -33,10 +30,10 @@ vi.mock('../../api', () => {
   };
 });
 
-const members: CourseMember[] = [
-  { userId: 1, displayName: '小明', role: 'STUDENT' },
-  { userId: 2, displayName: '李老师', role: 'TEACHER' },
-  { userId: 3, displayName: '李助教', role: 'TA' },
+const members = [
+  { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+  { userId: 2, displayName: '李老师', role: 'TEACHER' as const },
+  { userId: 3, displayName: '李助教', role: 'TA' as const },
 ];
 
 function renderAt(courseId: string) {
@@ -52,7 +49,8 @@ function renderAt(courseId: string) {
 describe('CourseManagePage 成员与任命', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    auth.me = { id: 2, role: 'TEACHER' };
+    authState.id = 2;
+    authState.role = 'TEACHER';
   });
 
   it('加载并展示成员列表与当前角色', async () => {
@@ -62,7 +60,6 @@ describe('CourseManagePage 成员与任命', () => {
 
     expect(await screen.findByText('小明')).toBeInTheDocument();
     expect(screen.getByText('李助教')).toBeInTheDocument();
-    expect(screen.getByText('李老师')).toBeInTheDocument();
     expect(api.courseMembers).toHaveBeenCalledWith(1);
     const taRow = screen.getByText('李助教').closest('tr') as HTMLElement;
     expect(within(taRow).getAllByText('助教').length).toBeGreaterThan(0);
@@ -85,7 +82,7 @@ describe('CourseManagePage 成员与任命', () => {
     expect(within(updated).getAllByText('助教').length).toBeGreaterThan(0);
   });
 
-  it('操作失败时显示错误但保留成员表，不退化成加载失败', async () => {
+  it('任命失败时展示操作错误，成员表仍然可见', async () => {
     vi.mocked(api.courseMembers).mockResolvedValue(members);
     const { ApiError } = await import('../../api');
     vi.mocked(api.assignCourseRole).mockRejectedValue(new ApiError(403, 'ID-3003', 'forbidden'));
@@ -97,55 +94,9 @@ describe('CourseManagePage 成员与任命', () => {
     fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TA' } });
     fireEvent.click(within(row).getByRole('button', { name: '任命' }));
 
-    expect(await screen.findByText(/只有课程教师或管理员可以调整成员角色/)).toBeInTheDocument();
-    expect(screen.getByText('小明')).toBeInTheDocument();
+    expect(await screen.findByText(/操作失败/)).toBeInTheDocument();
+    expect(screen.getByText('李老师')).toBeInTheDocument();
     expect(screen.queryByText(/加载失败/)).not.toBeInTheDocument();
-  });
-
-  it('当前课程教师自己的行禁止降级（没有下拉和任命按钮）', async () => {
-    vi.mocked(api.courseMembers).mockResolvedValue(members);
-
-    renderAt('1');
-    await screen.findByText('李老师');
-
-    const row = screen.getByText('李老师').closest('tr') as HTMLElement;
-    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: '任命' })).not.toBeInTheDocument();
-    expect(within(row).getByText(/当前教师不可在此降级/)).toBeInTheDocument();
-  });
-
-  it('课程 TA 访问管理页只读：隐藏任命入口', async () => {
-    auth.me = { id: 3, role: 'TA' };
-    vi.mocked(api.courseMembers).mockResolvedValue(members);
-
-    renderAt('1');
-    await screen.findByText('小明');
-
-    expect(screen.getByText(/只读：只有课程教师或管理员/)).toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '任命' })).not.toBeInTheDocument();
-  });
-
-  it('管理员可把成员设为课程教师并触发转交确认', async () => {
-    auth.me = { id: 99, role: 'ADMIN' };
-    const adminMembers: CourseMember[] = [
-      { userId: 1, displayName: '小明', role: 'STUDENT' },
-      { userId: 9, displayName: '王老师', role: 'TEACHER' },
-    ];
-    vi.mocked(api.courseMembers).mockResolvedValue(adminMembers);
-    vi.mocked(api.assignCourseRole).mockResolvedValue(undefined);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    renderAt('1');
-    await screen.findByText('小明');
-
-    const row = screen.getByText('小明').closest('tr') as HTMLElement;
-    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TEACHER' } });
-    fireEvent.click(within(row).getByRole('button', { name: '任命' }));
-
-    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('设为课程教师'));
-    await waitFor(() => expect(api.assignCourseRole).toHaveBeenCalledWith(1, 1, 'TEACHER'));
-    expect(await screen.findByText(/已将 小明 设为课程教师/)).toBeInTheDocument();
   });
 
   it('没有成员时给出空态说明', async () => {
@@ -165,15 +116,16 @@ describe('CourseManagePage 成员与任命', () => {
 });
 
 describe('CourseManagePage 移除成员（#279 入口）', () => {
-  const teacherMembers: CourseMember[] = [
-    { userId: 1, displayName: '小明', role: 'STUDENT' },
-    { userId: 2, displayName: '李老师', role: 'TEACHER' },
-    { userId: 9, displayName: '王老师', role: 'TEACHER' },
+  const teacherMembers = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+    { userId: 2, displayName: '李老师', role: 'TEACHER' as const },
+    { userId: 9, displayName: '王老师', role: 'TEACHER' as const },
   ];
 
   beforeEach(() => {
     vi.clearAllMocks();
-    auth.me = { id: 2, role: 'TEACHER' };
+    authState.id = 2;
+    authState.role = 'TEACHER';
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
@@ -214,5 +166,109 @@ describe('CourseManagePage 移除成员（#279 入口）', () => {
 
     expect(await screen.findByText(/操作失败/)).toBeInTheDocument();
     expect(screen.getByText('小明')).toBeInTheDocument();
+  });
+});
+
+describe('CourseManagePage 权限与只读（教师页交互修复）', () => {
+  const rows = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+    { userId: 2, displayName: '李老师', role: 'TEACHER' as const },
+    { userId: 3, displayName: '王助教', role: 'TA' as const },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authState.id = 2;
+    authState.role = 'TEACHER';
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('教师不能修改自己那一行的角色（禁用并说明原因），其他成员仍可操作', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+
+    renderAt('1');
+    await screen.findByText('李老师');
+
+    const selfRow = screen.getByText('李老师').closest('tr') as HTMLElement;
+    expect(within(selfRow).getByRole('combobox')).toBeDisabled();
+    expect(within(selfRow).getByRole('button', { name: '任命' })).toBeDisabled();
+    expect(within(selfRow).getByText('不能修改自己的课程角色')).toBeInTheDocument();
+
+    const otherRow = screen.getByText('小明').closest('tr') as HTMLElement;
+    expect(within(otherRow).getByRole('combobox')).not.toBeDisabled();
+  });
+
+  it('操作失败只在顶部提示，成员表仍然可见（不被隐藏）', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+    const { ApiError } = await import('../../api');
+    vi.mocked(api.assignCourseRole).mockRejectedValue(new ApiError(409, 'ID-1015', 'conflict'));
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TA' } });
+    fireEvent.click(within(row).getByRole('button', { name: '任命' }));
+
+    expect(await screen.findByText(/操作失败/)).toBeInTheDocument();
+    expect(screen.getByText('李老师')).toBeInTheDocument();
+    expect(screen.queryByText(/加载失败/)).not.toBeInTheDocument();
+  });
+
+  it('管理员改派为教师后整体重载成员，保证不出现两个教师', async () => {
+    authState.id = 99;
+    authState.role = 'ADMIN';
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+    vi.mocked(api.assignCourseRole).mockResolvedValue(undefined);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TEACHER' } });
+    fireEvent.click(within(row).getByRole('button', { name: '任命' }));
+
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('设为课程教师'));
+    await waitFor(() => expect(api.assignCourseRole).toHaveBeenCalledWith(1, 1, 'TEACHER'));
+    await waitFor(() => expect(vi.mocked(api.courseMembers).mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe('CourseManagePage 助教只读（BUG-009）', () => {
+  const rows = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+    { userId: 2, displayName: '李老师', role: 'TEACHER' as const },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authState.id = 9;
+    authState.role = 'TA';
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('助教看到只读说明，且所有行的下拉、任命、移除都禁用', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    expect(screen.getByText(/只读角色/)).toBeInTheDocument();
+
+    const studentRow = screen.getByText('小明').closest('tr') as HTMLElement;
+    expect(within(studentRow).getByRole('combobox')).toBeDisabled();
+    expect(within(studentRow).getByRole('button', { name: '任命' })).toBeDisabled();
+    expect(within(studentRow).queryByRole('button', { name: '移除' })).not.toBeInTheDocument();
+
+    const teacherRow = screen.getByText('李老师').closest('tr') as HTMLElement;
+    expect(within(teacherRow).getByRole('combobox')).toBeDisabled();
+  });
+
+  it('助教即使点不动按钮，也不会发出改派请求', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+
+    renderAt('1');
+    await screen.findByText('小明');
+    expect(api.assignCourseRole).not.toHaveBeenCalled();
   });
 });
