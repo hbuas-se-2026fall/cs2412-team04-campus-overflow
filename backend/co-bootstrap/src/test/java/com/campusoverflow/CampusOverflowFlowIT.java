@@ -1015,6 +1015,100 @@ class CampusOverflowFlowIT {
     }
 
     /**
+     * BUG-007 回归 1：ADMIN 把全局 TA 改派为课程 TEACHER 后，课程列表的 teacherName 必须同步。
+     * 这是房国栋前端契约中「课程卡片/列表从 GET /courses 与 /courses/mine 取 teacherName」的后端保证。
+     */
+    @Test
+    void BUG007改派后课程列表teacherName同步为新教师() throws Exception {
+        Bug007Fixture fixture = prepareBug007("T1");
+
+        mvc.perform(get("/api/v1/courses/mine").session(fixture.newTeacherSession()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].teacherName").value(fixture.newTeacherName()))
+                .andExpect(jsonPath("$[0].myRole").value("TEACHER"));
+    }
+
+    /**
+     * BUG-007 回归 2：被改派为课程 TEACHER 的全局 TA 重新登录后，必须能管理成员。
+     * 这里用「移除课程学生」验证写权限，而不是只看页面按钮。
+     */
+    @Test
+    void BUG007新课程教师重新登录后可以管理成员() throws Exception {
+        Bug007Fixture fixture = prepareBug007("T2");
+        MockHttpSession newTeacherRelogin = login(fixture.newUsername());
+
+        mvc.perform(delete("/api/v1/courses/" + fixture.courseId() + "/members/" + fixture.studentId())
+                        .session(newTeacherRelogin).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM id_course_member WHERE course_id = ? AND user_id = ?",
+                Integer.class, fixture.courseId(), fixture.studentId())).isZero();
+    }
+
+    /**
+     * BUG-007 回归 3：原教师被改派后只剩课程 TA，调用成员管理接口必须 403，不能继续管理。
+     */
+    @Test
+    void BUG007原教师被降为课程TA后管理接口返回403() throws Exception {
+        Bug007Fixture fixture = prepareBug007("T3");
+        MockHttpSession oldTeacherRelogin = login(fixture.oldUsername());
+
+        mvc.perform(get("/api/v1/courses/mine").session(oldTeacherRelogin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].myRole").value("TA"));
+
+        mvc.perform(put("/api/v1/courses/" + fixture.courseId() + "/members/" + fixture.studentId())
+                        .session(oldTeacherRelogin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"TA\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ID-3003"));
+    }
+
+    /**
+     * 构造 BUG-007 现场：ADMIN + 原 TEACHER + 全局 TA（新教师）+ 学生 + 一门课程，
+     * 由 ADMIN 通过正式接口把全局 TA 改派为课程 TEACHER。
+     */
+    private Bug007Fixture prepareBug007(String suffix) throws Exception {
+        String adminUsername = "b7admin" + suffix;
+        String oldUsername = "b7old" + suffix;
+        String newUsername = "b7new" + suffix;
+        String studentUsername = "b7stu" + suffix;
+        String oldName = "BUG007王老师" + suffix;
+        String newName = "BUG007李助教" + suffix;
+
+        long adminId = adminUsers.createStaff(new Actor(0L, "IT BUG007", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "BUG007管理员" + suffix,
+                        adminUsername + "@campus.edu.cn", "Campus2026", Role.ADMIN, "计算机工程学院"));
+        long oldTeacherId = adminUsers.createStaff(new Actor(adminId, "BUG007管理员", Role.ADMIN),
+                new CreateStaffCommand(oldUsername, oldName, oldUsername + "@campus.edu.cn",
+                        "Campus2026", Role.TEACHER, "计算机工程学院"));
+        long newTeacherId = adminUsers.createStaff(new Actor(adminId, "BUG007管理员", Role.ADMIN),
+                new CreateStaffCommand(newUsername, newName, newUsername + "@campus.edu.cn",
+                        "Campus2026", Role.TA, "计算机工程学院"));
+        long studentId = register(studentUsername, "BUG007学生" + suffix, studentUsername + "@campus.edu.cn");
+        long courseId = courses.create(new Actor(oldTeacherId, oldName, Role.TEACHER),
+                new CreateCourseCommand("B7" + suffix + "C", "BUG-007 改派回归课程", "2026-秋"));
+
+        MockHttpSession admin = login(adminUsername);
+        MockHttpSession newTeacher = login(newUsername);
+        MockHttpSession student = login(studentUsername);
+        join(newTeacher, courseId);
+        join(student, courseId);
+
+        mvc.perform(put("/api/v1/courses/" + courseId + "/members/" + newTeacherId)
+                        .session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"TEACHER\"}"))
+                .andExpect(status().isNoContent());
+
+        return new Bug007Fixture(courseId, studentId, oldUsername, newUsername, newName, newTeacher);
+    }
+
+    private record Bug007Fixture(long courseId, long studentId, String oldUsername, String newUsername,
+                                 String newTeacherName, MockHttpSession newTeacherSession) {
+    }
+
+    /**
      * 声誉查询的「可重试」版本：账户行还没被异步创建时返回哨兵，而不是抛异常。
      *
      * <p>`JdbcTemplate.queryForObject` 在 0 行时抛 `EmptyResultDataAccessException`，
