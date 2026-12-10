@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  AuditEntry,
   Bounty,
   Course,
   CourseMember,
@@ -194,6 +195,18 @@ export const api = {
   // 管理页（T4-05）：后端列表参数是 verified，不是 status=PENDING。
   adminUsers: (page = 1, size = 20, verified = false) =>
     get<Page<AdminUser>>(`/v1/admin/users?verified=${verified}&page=${page}&size=${size}`),
+  /** 管理员审计日志，只读分页 + action/actor/时间筛选；当前管理页只用第一页。 */
+  adminAudit: (
+    page = 1,
+    size = 20,
+    filters: { action?: string; actor?: string; from?: string; to?: string } = {},
+  ) => {
+    const search = new URLSearchParams({ page: String(page), size: String(size) });
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) search.set(key, value);
+    });
+    return get<Page<AuditEntry>>(`/v1/admin/audit?${search}`);
+  },
   verifyUser: (userId: number) => request<void>('POST', `/v1/admin/users/${userId}/verify`, {}),
   createStaff: (body: {
     username: string;

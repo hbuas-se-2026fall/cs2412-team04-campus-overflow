@@ -48,6 +48,18 @@ export interface Me {
 }
 
 /** 管理员用户视图（后端 UserView）：学号/工号已脱敏。 */
+/** 管理端审计日志条目（只读）。 */
+export interface AuditEntry {
+  id: number;
+  createdAt: string;
+  action: string;
+  actorId: number | null;
+  actorName: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  detail: string | null;
+}
+
 export interface AdminUser {
   id: number;
   maskedUsername: string;

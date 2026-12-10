@@ -24,6 +24,7 @@ import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
 import com.campusoverflow.shared.security.Actor;
 import com.campusoverflow.shared.security.Role;
+import com.campusoverflow.shared.util.UtcTime;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -284,7 +285,9 @@ class CampusOverflowFlowIT {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"itcase01\",\"password\":\"Campus2026\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH-401"))
+                .andExpect(jsonPath("$.detail").value("账号已被禁用"));
     }
 
     @Test
@@ -1063,6 +1066,126 @@ class CampusOverflowFlowIT {
                         .content("{\"role\":\"TA\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ID-3003"));
+    }
+
+    /**
+     * 审计查看模块 1 回归：管理员分页读取最近审计；默认 20 条、按 id 倒序、页大小受统一分页上限保护；
+     * 学生访问 403、未登录 401。
+     */
+    @Test
+    void 管理员审计日志分页与权限回归() throws Exception {
+        String adminUsername = "AUD9001";
+        long adminId = adminUsers.createStaff(new Actor(0L, "IT 审计", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "审计管理员",
+                        "audit-admin@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+        MockHttpSession admin = login(adminUsername);
+
+        for (int i = 1; i <= 25; i++) {
+            jdbc.update("""
+                    INSERT INTO audit_log (action, actor_id, target_type, target_id, detail, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, "AUDIT_IT_MARKER", adminId, "IT", String.valueOf(i), "seed-" + i,
+                    UtcTime.toDb(Instant.now().plusSeconds(i)));
+        }
+        long latestId = jdbc.queryForObject("SELECT MAX(id) FROM audit_log", Long.class);
+
+        MvcResult firstPage = mvc.perform(get("/api/v1/admin/audit?page=1&size=20").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").isNumber())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.items[0].actorName").value("审计管理员"))
+                .andReturn();
+        JsonNode firstItems = json.readTree(firstPage.getResponse().getContentAsString()).get("items");
+        assertThat(firstItems.get(0).get("id").asLong()).isEqualTo(latestId);
+        assertThat(firstItems.get(0).get("action").asText()).isEqualTo("AUDIT_IT_MARKER");
+        for (int i = 1; i < firstItems.size(); i++) {
+            assertThat(firstItems.get(i).get("id").asLong())
+                    .isLessThan(firstItems.get(i - 1).get("id").asLong());
+        }
+
+        long firstPageLastId = firstItems.get(firstItems.size() - 1).get("id").asLong();
+        MvcResult secondPage = mvc.perform(get("/api/v1/admin/audit?page=2&size=20").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andReturn();
+        JsonNode secondItems = json.readTree(secondPage.getResponse().getContentAsString()).get("items");
+        assertThat(secondItems.size()).isGreaterThan(0);
+        assertThat(secondItems.get(0).get("id").asLong()).isLessThan(firstPageLastId);
+
+        mvc.perform(get("/api/v1/admin/audit?page=0&size=100").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(50));
+
+        register("2026901", "审计学生", "audit-student@campus.edu.cn");
+        MockHttpSession student = login("2026901");
+        mvc.perform(get("/api/v1/admin/audit").session(student))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AUTH-403"));
+        mvc.perform(get("/api/v1/admin/audit"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * 审计查看模块 3 回归：action / actor / 时间筛选。
+     * actor 使用独立账号，避免登录审计行干扰计数。
+     */
+    @Test
+    void 管理员审计日志筛选回归() throws Exception {
+        String callerUsername = "AUD9002";
+        adminUsers.createStaff(new Actor(0L, "IT 筛选", Role.ADMIN),
+                new CreateStaffCommand(callerUsername, "筛选调用员",
+                        "audit-filter-caller@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+        long targetId = adminUsers.createStaff(new Actor(0L, "IT 筛选", Role.ADMIN),
+                new CreateStaffCommand("AUD9003", "筛选对象",
+                        "audit-filter-target@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+
+        Instant base = Instant.now().minus(Duration.ofHours(2));
+        insertAudit("AUDIT_IT_FILTER_A", targetId, "1", "old-a", base);
+        insertAudit("AUDIT_IT_FILTER_A", targetId, "2", "mid-a", base.plusSeconds(3600));
+        insertAudit("AUDIT_IT_FILTER_B", targetId, "3", "new-b", base.plusSeconds(7200));
+
+        MockHttpSession admin = login(callerUsername);
+
+        mvc.perform(get("/api/v1/admin/audit").param("action", "AUDIT_IT_FILTER_A").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].detail").value("mid-a"))
+                .andExpect(jsonPath("$.items[1].detail").value("old-a"));
+
+        mvc.perform(get("/api/v1/admin/audit").param("actor", "筛选对象").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+
+        mvc.perform(get("/api/v1/admin/audit").param("actor", "AUD9003").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+
+        mvc.perform(get("/api/v1/admin/audit")
+                        .param("actor", "筛选对象")
+                        .param("action", "AUDIT_IT_FILTER_A")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+
+        mvc.perform(get("/api/v1/admin/audit")
+                        .param("actor", "筛选对象")
+                        .param("from", base.plusSeconds(1800).toString())
+                        .param("to", base.plusSeconds(5400).toString())
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].detail").value("mid-a"));
+    }
+
+    private void insertAudit(String action, long actorId, String targetId, String detail, Instant at) {
+        jdbc.update("""
+                INSERT INTO audit_log (action, actor_id, target_type, target_id, detail, created_at)
+                VALUES (?, ?, 'IT', ?, ?, ?)
+                """, action, actorId, targetId, detail, UtcTime.toDb(at));
     }
 
     /**
