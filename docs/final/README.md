@@ -19,7 +19,7 @@
 - 用户手册：[`user-guide.md`](user-guide.md)
 - 演示视频（**5:00，1280×870，十段字幕分镜**）：[`demo-v1.0.0-5min.mp4`](demo-v1.0.0-5min.mp4)（分镜见 [`05-demo-script.md`](05-demo-script.md) §5.3）
 - 早期短版演示视频（55s，1280×800）：[`demo-v1.0.0.webm`](demo-v1.0.0.webm)
-- 彩排排期与计时：[`rehearsal-log.md`](rehearsal-log.md)
+- 彩排记录（排期、计时、发言要点）：[`rehearsal-log.md`](rehearsal-log.md)
 - 个人彩排计时稿：[魏志国](rehearsal-weizhiguo.md)、[青岑](rehearsal-qingcen.md)、[刘俊琒](rehearsal-liujunfeng.md)
 - 个人总结：[陈明哲](personal-summary-chenmingzhe.md)、[青岑](personal-summary-qingcen.md)、[魏志国](personal-summary-weizhiguo.md)、[刘俊琒](personal-summary-liujunfeng.md)、[房国栋](personal-summary-fangguodong.md)
 - DDD 原文：[`docs/ddd/`](../ddd/)（上下文映射、事件风暴、词汇表）
@@ -32,7 +32,7 @@
 - v1.0.3 Release Notes：[`docs/release/v1.0.3.md`](../release/v1.0.3.md)（**已发布**：[Release v1.0.3](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.3)，tag → `e2c0849`）
 - v1.0.0 Release Notes：[`docs/release/v1.0.0.md`](../release/v1.0.0.md)（**已发布**：[Release v1.0.0](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/releases/tag/v1.0.0)，tag → `10925c7`）
 - v1.0.0 发布验证：[`docs/reports/release-v1.0.0-verification.md`](../reports/release-v1.0.0-verification.md)
-- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（v1.0.3 已发布并指向 main `e2c0849`；未完成：T4-08 两次彩排，SM 陈明哲）
+- Sprint 4 计划/执行：[`docs/scrum/sprint-4.md`](../scrum/sprint-4.md)（v1.0.3 已发布并指向 main `e2c0849`；T4-08 两次彩排已于 2026-12-06 完成，记录见 [`rehearsal-log.md`](rehearsal-log.md)）
 - 禁用账号验证：[`docs/reports/s4-disable-account.md`](../reports/s4-disable-account.md)（接口 + 测试 + 截图）
 
 ## 交付检查（对应指导书 9.4）
@@ -47,7 +47,7 @@
 - [x] 覆盖率报告归档（`docs/final/screenshots/coverage/`）
 - [x] `docs/final` 答辩材料 + ≤5 分钟演示视频（`demo-v1.0.0-5min.mp4`，5:00 字幕分镜版；另有 55s 短版 `demo-v1.0.0.webm`）
 - [x] 每人一份个人总结（5/5）
-- [ ] 两次彩排记录（T4-08）
+- [x] 两次彩排记录（T4-08）——2026-12-06 完成，见 [`rehearsal-log.md`](rehearsal-log.md)
 - [x] v1.0.3 发布（tag/Release/main 同步）
 - [x] main `e2c0849` 的 CI 与 Testcontainers 通过（run `46236567089`）
 - [ ] Sonar 最新 HEAD 单独复扫并归档

@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Repository;
 
@@ -77,13 +78,14 @@ public class ReputationPersistenceAdapter
         e.setReputation(a.reputation());
         e.setAvailablePoints(a.availablePoints());
         e.setFrozenPoints(a.frozenPoints());
+        e.setGrantedPoints(a.grantedPoints());
         accounts.save(e);
         return a;
     }
 
     private static ReputationAccount toDomain(AccountJpaEntity e) {
         return ReputationAccount.reconstitute(e.getUserId(), e.getReputation(), e.getAvailablePoints(),
-                e.getFrozenPoints(), e.getVersion());
+                e.getFrozenPoints(), e.getGrantedPoints(), e.getVersion());
     }
 
     // ---------------- LedgerRepository ----------------
@@ -132,6 +134,11 @@ public class ReputationPersistenceAdapter
     }
 
     @Override
+    public Set<Long> findBountyAwardRefIds() {
+        return Set.copyOf(ledger.findBountyAwardRefIds());
+    }
+
+    @Override
     public Map<Long, Long> sumByUser() {
         Map<Long, Long> result = new HashMap<>();
         for (Object[] row : ledger.sumGroupByUser()) {
@@ -167,8 +174,23 @@ public class ReputationPersistenceAdapter
 
     @Override
     public Map<Long, Long> sumOpenPointsBySponsor() {
+        return sumPointsByStatus(BountyStatus.OPEN);
+    }
+
+    @Override
+    public List<Bounty> findAwarded() {
+        return bounties.findByStatus(BountyStatus.AWARDED.name()).stream()
+                .map(ReputationPersistenceAdapter::toDomain).toList();
+    }
+
+    @Override
+    public Map<Long, Long> sumAwardedPointsBySponsor() {
+        return sumPointsByStatus(BountyStatus.AWARDED);
+    }
+
+    private Map<Long, Long> sumPointsByStatus(BountyStatus status) {
         Map<Long, Long> result = new HashMap<>();
-        for (Object[] row : bounties.sumPointsByStatus(BountyStatus.OPEN.name())) {
+        for (Object[] row : bounties.sumPointsByStatus(status.name())) {
             result.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
         return result;

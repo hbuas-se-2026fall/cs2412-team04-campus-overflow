@@ -21,5 +21,11 @@ public interface BountyRepository {
     /** 每个发起人当前 OPEN 悬赏的积分总和，用于 frozen_points 对账。 */
     Map<Long, Long> sumOpenPointsBySponsor();
 
+    /** 所有 AWARDED 悬赏，用于“悬赏奖励流水一一对应”对账。 */
+    List<Bounty> findAwarded();
+
+    /** 每个发起人已 AWARDED 悬赏花掉的积分，用于积分守恒。 */
+    Map<Long, Long> sumAwardedPointsBySponsor();
+
     Bounty save(Bounty bounty);
 }

@@ -15,12 +15,19 @@ import com.campusoverflow.identity.application.CourseService;
 import com.campusoverflow.identity.application.CreateCourseCommand;
 import com.campusoverflow.identity.application.CreateStaffCommand;
 import com.campusoverflow.qa.application.command.AnswerCommandService;
+import com.campusoverflow.qa.application.port.QuestionListCache;
+import com.campusoverflow.qa.application.query.AuthorView;
+import com.campusoverflow.qa.application.query.QuestionSummaryView;
+import com.campusoverflow.qa.infrastructure.cache.RedisViewCounter;
 import com.campusoverflow.reputation.application.BountyService;
+import com.campusoverflow.shared.page.PageRequest;
+import com.campusoverflow.shared.page.PageResult;
 import com.campusoverflow.shared.security.Actor;
 import com.campusoverflow.shared.security.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +42,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -60,6 +69,8 @@ import org.testcontainers.utility.DockerImageName;
 @TestPropertySource(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.session.SessionAutoConfiguration",
         "co.outbox.poll-interval-ms=200",
+        // 避免定时 flush 在 Q-42 故障注入用例中途抢走 PENDING/FLUSHING
+        "co.qa.view-flush-interval-ms=3600000",
         "spring.flyway.clean-disabled=false"
 })
 class CampusOverflowFlowIT {
@@ -95,6 +106,15 @@ class CampusOverflowFlowIT {
 
     @Autowired
     AnswerCommandService answerCommands;
+
+    @Autowired
+    StringRedisTemplate redisTemplate;
+
+    @Autowired
+    RedisViewCounter viewCounter;
+
+    @Autowired
+    QuestionListCache listCache;
 
     @Autowired
     PlatformTransactionManager txManager;
@@ -554,7 +574,9 @@ class CampusOverflowFlowIT {
         MockHttpSession voterB = login("it264voter2");
 
         // 先等注册事件开出账户，再预置“今日已获得 195 点投票正向分”。
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() ->
                 assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rep_account WHERE user_id = ?",
                         Integer.class, targetId)).isEqualTo(1));
         jdbc.update("UPDATE rep_account SET reputation = 195 WHERE user_id = ?", targetId);
@@ -602,14 +624,18 @@ class CampusOverflowFlowIT {
 
         // 直接改踩：只回滚实际入账的 +5 与 -2 的差，不能按票面 +10 扣成 188。
         assertThat(vote(cappedVoter, cappedAnswer, -1)).isEqualTo(200);
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
             assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isEqualTo(-2);
             assertThat(reputationOrSentinel(targetId)).isEqualTo(193);
         });
 
         // 再改赞：当日 200 点正向额度已经用满，本次实际入账为 0，不能继续加到 203。
         assertThat(vote(cappedVoter, cappedAnswer, 1)).isEqualTo(200);
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
             assertThat(appliedDelta(cappedVoterId, cappedAnswer)).isZero();
             assertThat(reputationOrSentinel(targetId)).isEqualTo(195);
         });
@@ -626,7 +652,9 @@ class CampusOverflowFlowIT {
 
         assertThat(vote(cappedVoter, cappedAnswer, 0)).isEqualTo(200);
         assertThat(vote(otherVoter, otherAnswer, 0)).isEqualTo(200);
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
             assertThat(jdbc.queryForObject("""
                     SELECT COUNT(*) FROM rep_vote_award
                     WHERE target_user_id = ? AND applied_delta <> 0
@@ -690,7 +718,9 @@ class CampusOverflowFlowIT {
             assertThat(acceptedInside.await(5, TimeUnit.SECONDS)).isTrue();
 
             // 采纳已在未提交事务中完成；现在等悬赏真正到期，再让到期任务进来抢问题行锁。
-            await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+            await().atMost(Duration.ofSeconds(10))
+                    .ignoreException(EmptyResultDataAccessException.class)
+                    .untilAsserted(() ->
                     assertThat(jdbc.queryForObject(
                             "SELECT expires_at <= UTC_TIMESTAMP(6) FROM rep_bounty WHERE id = ?",
                             Boolean.class, bountyId)).isTrue());
@@ -705,7 +735,9 @@ class CampusOverflowFlowIT {
             pool.shutdownNow();
         }
 
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
             assertThat(jdbc.queryForObject("SELECT status FROM rep_bounty WHERE id = ?",
                     String.class, bountyId)).isEqualTo("AWARDED");
             assertThat(jdbc.queryForObject("SELECT winner_id FROM rep_bounty WHERE id = ?",
@@ -715,6 +747,271 @@ class CampusOverflowFlowIT {
         });
         assertThat(jdbc.queryForObject("SELECT frozen_points FROM rep_account WHERE user_id = ?",
                 Integer.class, teacherId)).isZero();
+    }
+
+    /**
+     * Q-33 / #282：悬赏发起人账户缺失时，REQUIRES_NEW 子事务失败不能回滚采纳 +15。
+     */
+    @Test
+    void Q33悬赏发起人账户缺失时采纳加15不回滚() throws Exception {
+        long teacherId = createTeacher("it282teacher", "IT282教师", "it282teacher@campus.edu.cn");
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT available_points FROM rep_account WHERE user_id = ?",
+                        Integer.class, teacherId)).isGreaterThanOrEqualTo(1000));
+        long courseId = createCourse(teacherId, "IT282教师", "IT282");
+        register("it282asker", "IT282提问者", "it282asker@campus.edu.cn");
+        long answererId = register("it282answerer", "IT282回答者", "it282answerer@campus.edu.cn");
+        MockHttpSession teacher = login("it282teacher");
+        MockHttpSession asker = login("it282asker");
+        MockHttpSession answerer = login("it282answerer");
+        join(asker, courseId);
+        join(answerer, courseId);
+
+        long questionId = ask(asker, courseId, "悬赏发起人账户缺失时采纳还会加分吗？",
+                "这条问题用于验证悬赏子事务失败时，采纳回答的十五点声誉仍然提交，不会整体回滚。",
+                "悬赏", "采纳", "测试");
+        long answerId = answer(answerer, questionId, "这条回答会被采纳，但悬赏发起人账户随后被人为删除。");
+        long bountyId = openBounty(teacher, questionId, 50);
+
+        jdbc.update("DELETE FROM rep_account WHERE user_id = ?", teacherId);
+        assertThat(accept(asker, questionId, answerId)).isEqualTo(204);
+
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
+                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                            Integer.class, answererId)).isEqualTo(15);
+                    assertThat(jdbc.queryForObject("""
+                            SELECT COUNT(*) FROM rep_ledger
+                            WHERE user_id = ? AND reason = 'ANSWER_ACCEPTED'
+                            """, Integer.class, answererId)).isEqualTo(1);
+                });
+        assertThat(jdbc.queryForObject("SELECT status FROM rep_bounty WHERE id = ?", String.class, bountyId))
+                .isEqualTo("OPEN");
+    }
+
+    /**
+     * Q-59 / #287：采纳事件先结算悬赏再记 +15，真实 MySQL 下两条流水各只出现一次。
+     */
+    @Test
+    void Q59悬赏结算与采纳加分各只记一次() throws Exception {
+        long teacherId = createTeacher("it287teacher", "IT287教师", "it287teacher@campus.edu.cn");
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT available_points FROM rep_account WHERE user_id = ?",
+                        Integer.class, teacherId)).isGreaterThanOrEqualTo(1000));
+        long courseId = createCourse(teacherId, "IT287教师", "IT287");
+        register("it287asker", "IT287提问者", "it287asker@campus.edu.cn");
+        long answererId = register("it287answerer", "IT287回答者", "it287answerer@campus.edu.cn");
+        MockHttpSession teacher = login("it287teacher");
+        MockHttpSession asker = login("it287asker");
+        MockHttpSession answerer = login("it287answerer");
+        join(asker, courseId);
+        join(answerer, courseId);
+
+        long questionId = ask(asker, courseId, "悬赏结算和采纳加分会不会重复记流水？",
+                "这条问题用于验证采纳事件先结算悬赏、再记采纳加十五，两个流水各只出现一次。",
+                "悬赏", "采纳", "流水");
+        long answerId = answer(answerer, questionId, "这条回答会同时触发悬赏结算与采纳加分。");
+        long bountyId = openBounty(teacher, questionId, 50);
+        assertThat(accept(asker, questionId, answerId)).isEqualTo(204);
+
+        await().atMost(Duration.ofSeconds(20))
+                .ignoreException(EmptyResultDataAccessException.class)
+                .untilAsserted(() -> {
+                    assertThat(jdbc.queryForObject("SELECT reputation FROM rep_account WHERE user_id = ?",
+                            Integer.class, answererId)).isEqualTo(65);
+                    assertThat(jdbc.queryForObject("SELECT status FROM rep_bounty WHERE id = ?",
+                            String.class, bountyId)).isEqualTo("AWARDED");
+                    assertThat(jdbc.queryForObject("""
+                            SELECT COUNT(*) FROM rep_ledger
+                            WHERE user_id = ? AND reason = 'ANSWER_ACCEPTED'
+                            """, Integer.class, answererId)).isEqualTo(1);
+                    assertThat(jdbc.queryForObject("""
+                            SELECT COUNT(*) FROM rep_ledger
+                            WHERE user_id = ? AND reason = 'BOUNTY_AWARDED'
+                            """, Integer.class, answererId)).isEqualTo(1);
+                });
+    }
+
+    /**
+     * Q-35 / #283：投票请求在回答删除事务提交后才拿到问题锁，不能给已删除回答计分。
+     */
+    @Test
+    void Q35投票与回答删除交错时不会给已删回答计分() throws Exception {
+        register("it283author", "IT283作者", "it283author@campus.edu.cn");
+        long answererId = register("it283answerer", "IT283回答者", "it283answerer@campus.edu.cn");
+        register("it283voter", "IT283投票者", "it283voter@campus.edu.cn");
+        MockHttpSession author = login("it283author");
+        MockHttpSession answerer = login("it283answerer");
+        MockHttpSession voter = login("it283voter");
+
+        long questionId = ask(author, null, "投票和删除回答交错时应该以哪个状态为准？",
+                "这条公开问题用于验证投票请求在回答删除提交之后拿到问题锁时，不能读取旧回答快照。",
+                "并发", "投票", "删除");
+        long answerId = answer(answerer, questionId, "这条回答会在投票请求在途时被作者删除。");
+
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch deletedInside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            Future<?> deleteTx = pool.submit(() -> tx.executeWithoutResult(status -> {
+                answerCommands.delete(new Actor(answererId, "IT283回答者", Role.STUDENT), answerId);
+                deletedInside.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(deletedInside.await(5, TimeUnit.SECONDS)).isTrue();
+
+            Future<Integer> voteStatus = pool.submit(() -> vote(voter, answerId, 1));
+            Thread.sleep(300);
+            release.countDown();
+
+            assertThat(voteStatus.get(10, TimeUnit.SECONDS)).isIn(404, 422);
+            deleteTx.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForObject("SELECT deleted_at FROM qa_answer WHERE id = ?",
+                java.sql.Timestamp.class, answerId)).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM qa_vote WHERE target_type = 'ANSWER' AND target_id = ?",
+                Integer.class, answerId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rep_vote_award WHERE target_type = 'ANSWER' AND target_id = ?",
+                Integer.class, answerId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT score FROM qa_answer WHERE id = ?", Integer.class, answerId))
+                .isZero();
+    }
+
+    /**
+     * Q-42 / #284：失败批次合并与“已应用但未清理”批次的故障注入。
+     */
+    @Test
+    void Q42失败批次合并与已应用标记在真实Redis上不重复计数() throws Exception {
+        register("it284author", "IT284作者", "it284author@campus.edu.cn");
+        MockHttpSession author = login("it284author");
+        long questionId = ask(author, null, "浏览量失败批次重放会不会重复计数？",
+                "这条公开问题用于验证浏览量失败批次合并回 PENDING 后只落库一次，已应用批次不会被回灌。",
+                "浏览量", "故障注入", "测试");
+
+        String pending = "qa:views:pending";
+        String flushing = pending + ":flushing";
+        String batchField = "__batch_id";
+        redisTemplate.delete(pending);
+        redisTemplate.delete(flushing);
+
+        // 模拟上一轮 DB 落库失败后留下的 FLUSHING 批次。
+        redisTemplate.opsForHash().put(flushing, String.valueOf(questionId), "3");
+        redisTemplate.opsForHash().put(flushing, batchField, "it-q42-failed-" + questionId);
+        viewCounter.flush();
+
+        assertThat(jdbc.queryForObject("SELECT view_count FROM qa_question WHERE id = ?",
+                Integer.class, questionId)).isEqualTo(3);
+        assertThat(Boolean.TRUE.equals(redisTemplate.hasKey(flushing))).isFalse();
+
+        // 模拟 DB 已提交、但 Redis 尚未删除 FLUSHING 的批次：只能丢弃，不能再次回灌。
+        String appliedBatch = "it-q42-applied-" + questionId;
+        redisTemplate.opsForHash().put(flushing, String.valueOf(questionId), "4");
+        redisTemplate.opsForHash().put(flushing, batchField, appliedBatch);
+        jdbc.update("INSERT INTO qa_view_batch (batch_id, applied_at) VALUES (?, NOW(6))", appliedBatch);
+        viewCounter.flush();
+
+        assertThat(jdbc.queryForObject("SELECT view_count FROM qa_question WHERE id = ?",
+                Integer.class, questionId)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM qa_view_batch WHERE batch_id = ?",
+                Integer.class, appliedBatch)).isEqualTo(1);
+        assertThat(Boolean.TRUE.equals(redisTemplate.hasKey(flushing))).isFalse();
+
+        redisTemplate.delete(pending);
+        redisTemplate.delete(flushing);
+    }
+
+    /**
+     * Q-45 / #285：不同标签输入顺序的并发问题创建不能死锁，计数必须一致。
+     */
+    @Test
+    void Q45不同标签顺序并发创建问题不会死锁() throws Exception {
+        register("it285author1", "IT285作者一", "it285author1@campus.edu.cn");
+        register("it285author2", "IT285作者二", "it285author2@campus.edu.cn");
+        MockHttpSession author1 = login("it285author1");
+        MockHttpSession author2 = login("it285author2");
+
+        for (int i = 0; i < 5; i++) {
+            final int iteration = i;
+            String tagA = "q45t" + i + "a";
+            String tagB = "q45t" + i + "b";
+            String tagC = "q45t" + i + "c";
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            CountDownLatch ready = new CountDownLatch(2);
+            CountDownLatch go = new CountDownLatch(1);
+            try {
+                Future<Integer> first = pool.submit(() -> {
+                    ready.countDown();
+                    if (!go.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("并发标签创建未同时开始");
+                    }
+                    return postQuestion(author1, "不同标签顺序并发创建问题一 " + iteration,
+                            "这条公开问题用于验证标签计数按名称排序后并发创建不会死锁。", tagA, tagB, tagC);
+                });
+                Future<Integer> second = pool.submit(() -> {
+                    ready.countDown();
+                    if (!go.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("并发标签创建未同时开始");
+                    }
+                    return postQuestion(author2, "不同标签顺序并发创建问题二 " + iteration,
+                            "这条公开问题用于验证标签计数按名称排序后并发创建不会死锁。", tagC, tagB, tagA);
+                });
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+                go.countDown();
+                assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(201);
+                assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(201);
+            } finally {
+                pool.shutdownNow();
+            }
+            for (String tag : List.of(tagA, tagB, tagC)) {
+                assertThat(jdbc.queryForObject("SELECT question_count FROM qa_tag WHERE name = ?",
+                        Integer.class, tag)).isEqualTo(2);
+            }
+        }
+    }
+
+    /**
+     * Q-56 / #286：旧代际的列表结果不能写进失效后的新代际缓存。
+     * 用真实 Redis 的缓存代际守卫复现“读旧快照 → 事务提交后写回”的核心窗口。
+     */
+    @Test
+    void Q56旧代际列表结果不能写入新代际缓存() throws Exception {
+        register("it286author", "IT286作者", "it286author@campus.edu.cn");
+        MockHttpSession author = login("it286author");
+        long questionId = ask(author, null, "旧代际列表结果能不能写回新缓存？",
+                "这条公开问题用于验证列表缓存的代际守卫：失效前读到的旧页不能写进新代际。",
+                "缓存", "代际", "测试");
+
+        PageRequest page = new PageRequest(1, 20);
+        long viewerId = 999_286L;
+        String scope = "it-q56";
+        listCache.invalidateAll();
+        QuestionListCache.Lookup stale = listCache.get(null, viewerId, page, scope);
+        QuestionSummaryView fake = new QuestionSummaryView(questionId, "旧代际缓存测试", "excerpt",
+                List.of("缓存"), null, new AuthorView(1L, "测试用户", "STUDENT", true),
+                0, 0, 0, false, Instant.now());
+        PageResult<QuestionSummaryView> stalePage = new PageResult<>(List.of(fake), 1, 1, 20);
+
+        listCache.invalidateAll();
+        listCache.put(null, viewerId, page, scope, stale.generation(), stalePage);
+        assertThat(listCache.get(null, viewerId, page, scope).value()).isEmpty();
+
+        QuestionListCache.Lookup current = listCache.get(null, viewerId, page, scope);
+        listCache.put(null, viewerId, page, scope, current.generation(), stalePage);
+        assertThat(listCache.get(null, viewerId, page, scope).value()).isPresent();
     }
 
     /**
@@ -780,6 +1077,25 @@ class CampusOverflowFlowIT {
         MvcResult result = mvc.perform(post("/api/v1/questions").session(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(payload)))
+                .andExpect(status().isCreated()).andReturn();
+        return idOf(result);
+    }
+
+    private int postQuestion(MockHttpSession session, String title, String body, String... tags) throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("title", title);
+        payload.put("body", body);
+        payload.put("tags", List.of(tags));
+        return mvc.perform(post("/api/v1/questions").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(payload)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private long openBounty(MockHttpSession session, long questionId, int points) throws Exception {
+        MvcResult result = mvc.perform(post("/api/v1/questions/" + questionId + "/bounty")
+                        .session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"points\":" + points + ",\"days\":1}"))
                 .andExpect(status().isCreated()).andReturn();
         return idOf(result);
     }

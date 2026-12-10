@@ -1,11 +1,14 @@
 package com.campusoverflow.reputation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,13 +47,16 @@ class LeaderboardServiceTest {
     @Mock
     private ProcessedEventStore processed;
     @Mock
+    private LeaderboardRebuildLock rebuildLock;
+    @Mock
     private Clock clock;
 
     private LeaderboardService service;
 
     @BeforeEach
     void setUp() {
-        service = new LeaderboardService(store, accounts, ledger, identity, processed, clock);
+        service = new LeaderboardService(store, accounts, ledger, identity, processed, rebuildLock, clock);
+        lenient().when(rebuildLock.tryLock(any())).thenReturn(true);
     }
 
     @Test
@@ -92,6 +98,7 @@ class LeaderboardServiceTest {
         verify(store).increment(7L, 10, first.createdAt());
         verify(store).increment(8L, 15, second.createdAt());
         verify(store, times(2)).increment(anyLong(), anyInt(), any());
+        verify(rebuildLock).unlock();
     }
 
     @Test
@@ -103,6 +110,7 @@ class LeaderboardServiceTest {
 
         verify(store, never()).resetFor(any());
         verify(store, never()).increment(anyLong(), anyInt(), any());
+        verify(rebuildLock).unlock();
     }
 
     @Test
@@ -114,6 +122,20 @@ class LeaderboardServiceTest {
 
         assertThat(service.rebuild(null)).isEqualTo(1);
 
+        verify(store).resetAll();
         verify(ledger).findAllBetween(Instant.EPOCH, NOW.plusSeconds(1));
+        verify(rebuildLock).unlock();
+    }
+
+    @Test
+    void rebuildRejectsConcurrentRebuildWithoutTouchingStore() {
+        when(rebuildLock.tryLock(any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.rebuild(null))
+                .isInstanceOf(com.campusoverflow.shared.domain.ConflictException.class)
+                .hasMessageContaining("正在重建");
+
+        verifyNoInteractions(ledger, store);
+        verify(rebuildLock, never()).unlock();
     }
 }

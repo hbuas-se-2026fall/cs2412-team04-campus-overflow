@@ -3,6 +3,18 @@
 TeamX（cs2412-team04）《软件工程》课程项目。基于 Spring Boot + React 的校园问答社区：
 提问、回答、采纳、投票、评论、悬赏、声誉与徽章、中文搜索与相关问题、通知、管理员认证与账号管理。
 
+![CampusOverflow 首页：问题列表、热门标签与「我要提问」](docs/screenshots/ui/home.png)
+
+## 界面预览
+
+| 问题详情：投票、采纳、评论与相关问题 | 中文全文搜索：悬赏标记与筛选 |
+| --- | --- |
+| ![问题详情](docs/screenshots/ui/question-detail.png) | ![中文全文搜索](docs/screenshots/ui/search.png) |
+
+| 声誉档案与徽章墙 | 通知中心 |
+| --- | --- |
+| ![声誉档案与徽章墙](docs/screenshots/ui/reputation.png) | ![通知中心](docs/screenshots/ui/notifications.png) |
+
 ## 1. 技术栈
 
 | 层 | 技术 |
@@ -291,6 +303,7 @@ docs/
 | --- | --- |
 | `localhost:5173` 拒绝连接 | 确认 `npm run dev` 的终端还开着；改用终端打印的地址，或 `http://127.0.0.1:5173/` |
 | 登录 403 / CSRF 校验失败 | 刷新页面重新取 `XSRF-TOKEN`；不要手工构造 Cookie |
+| Windows 上 `format:check` 报 `Delete ␍`（约 33 个未改动文件） | 工作区是历史 CRLF 检出：按 [`docs/dev/line-endings.md`](docs/dev/line-endings.md) 做一次重新检出（`git checkout-index -a -f`） |
 | 搜索单字返回 422 `DIS-1001` | 中文 ngram 最小长度为 2，改用两个及以上字符 |
 | 中文搜索无结果 | 必须使用 compose 里的 MySQL（`ngram_token_size=2`），并等待 outbox 投影完成 |
 | 声誉或通知没变化 | 走事务性发件箱异步投递，检查 `outbox_event.last_error` |
