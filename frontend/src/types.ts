@@ -1,4 +1,4 @@
-export type Role = 'STUDENT' | 'TA' | 'TEACHER' | 'ADMIN';
+export type Role = 'STUDENT' | 'TA' | 'TEACHER' | 'ADMIN' | 'AI';
 
 /** 课程（发布语言 CourseView）。myRole 为 null 表示尚未加入该课程。 */
 export interface Course {
@@ -104,6 +104,8 @@ export interface Answer {
   endorsedBy?: Author;
   myVote: number;
   canEdit: boolean;
+  /** AI 助教生成的回答：展示标识，且不接受采纳/认证。 */
+  aiGenerated?: boolean;
   createdAt: string;
   comments: Comment[];
 }

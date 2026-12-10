@@ -140,6 +140,19 @@ public final class QaTestFixtures {
         public void adjustScore(long answerId, int delta) {
             scoreDeltas.merge(answerId, delta, Integer::sum);
         }
+
+        @Override
+        public boolean existsAiAnswer(long questionId) {
+            return store.values().stream()
+                    .anyMatch(a -> a.questionId() == questionId && a.aiGenerated());
+        }
+
+        @Override
+        public Optional<Long> findAiAnswerId(long questionId) {
+            return store.values().stream()
+                    .filter(a -> a.questionId() == questionId && a.aiGenerated() && !a.isDeleted())
+                    .map(Answer::id).findFirst();
+        }
     }
 
     public static class InMemoryVotes implements VoteRepository {

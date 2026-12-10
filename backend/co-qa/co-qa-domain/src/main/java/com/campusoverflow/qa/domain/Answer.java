@@ -23,9 +23,10 @@ public class Answer {
     private Instant updatedAt;
     private Instant deletedAt;
     private final long version;
+    private final boolean aiGenerated;
 
     private Answer(Long id, long questionId, long authorId, MarkdownBody body, int score, Long endorsedBy,
-                   Instant createdAt, Instant updatedAt, Instant deletedAt, long version) {
+                   Instant createdAt, Instant updatedAt, Instant deletedAt, long version, boolean aiGenerated) {
         this.id = id;
         this.questionId = questionId;
         this.authorId = authorId;
@@ -36,9 +37,20 @@ public class Answer {
         this.updatedAt = updatedAt;
         this.deletedAt = deletedAt;
         this.version = version;
+        this.aiGenerated = aiGenerated;
     }
 
     public static Answer submit(Question question, long authorId, MarkdownBody body, Instant now) {
+        return submit(question, authorId, body, now, false);
+    }
+
+    /** AI 助教系统回答：由服务层用系统账号 ID 调用，持久化为 ai_generated=true。 */
+    public static Answer submitAi(Question question, long authorId, MarkdownBody body, Instant now) {
+        return submit(question, authorId, body, now, true);
+    }
+
+    private static Answer submit(Question question, long authorId, MarkdownBody body, Instant now,
+                                  boolean aiGenerated) {
         Objects.requireNonNull(question, "question");
         Objects.requireNonNull(body, "body");
         Objects.requireNonNull(now, "now");
@@ -46,13 +58,21 @@ public class Answer {
         if (question.id() == null) {
             throw new IllegalStateException("问题尚未持久化");
         }
-        return new Answer(null, question.id(), authorId, body, 0, null, now, now, null, 0);
+        return new Answer(null, question.id(), authorId, body, 0, null, now, now, null, 0, aiGenerated);
     }
 
     public static Answer reconstitute(Long id, long questionId, long authorId, MarkdownBody body, int score,
                                       Long endorsedBy, Instant createdAt, Instant updatedAt, Instant deletedAt,
                                       long version) {
-        return new Answer(id, questionId, authorId, body, score, endorsedBy, createdAt, updatedAt, deletedAt, version);
+        return reconstitute(id, questionId, authorId, body, score, endorsedBy, createdAt, updatedAt, deletedAt,
+                version, false);
+    }
+
+    public static Answer reconstitute(Long id, long questionId, long authorId, MarkdownBody body, int score,
+                                      Long endorsedBy, Instant createdAt, Instant updatedAt, Instant deletedAt,
+                                      long version, boolean aiGenerated) {
+        return new Answer(id, questionId, authorId, body, score, endorsedBy, createdAt, updatedAt, deletedAt,
+                version, aiGenerated);
     }
 
     public void edit(Actor actor, boolean actorManagesCourse, MarkdownBody newBody, Instant now) {
@@ -64,9 +84,12 @@ public class Answer {
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 
-    /** 教师认证：课程教师/助教为优质回答打上“教师认证”标记。 */
+    /** 教师认证：课程教师/助教为优质回答打上“教师认证”标记。AI 助教回答不参与认证。 */
     public void endorse(Actor actor, boolean actorManagesCourse) {
         ensureNotDeleted();
+        if (aiGenerated) {
+            throw new BusinessRuleException("QA-1022", "AI 助教回答不能教师认证");
+        }
         if (!actorManagesCourse) {
             throw new ForbiddenException("QA-3004", "只有课程教师或助教可以认证回答");
         }
@@ -120,4 +143,10 @@ public class Answer {
     public Instant updatedAt() { return updatedAt; }
     public Instant deletedAt() { return deletedAt; }
     public long version() { return version; }
+    public boolean aiGenerated() { return aiGenerated; }
+
+    /** AI 助教回答不能被采纳；提问者自答（普通用户）仍允许，声誉 +0。 */
+    public boolean cannotBeAccepted() {
+        return aiGenerated;
+    }
 }

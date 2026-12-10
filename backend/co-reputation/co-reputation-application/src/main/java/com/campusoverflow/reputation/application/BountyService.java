@@ -21,6 +21,7 @@ import com.campusoverflow.shared.domain.NotFoundException;
 import com.campusoverflow.shared.event.EventIds;
 import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -120,6 +121,15 @@ public class BountyService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void settleOnAccept(long questionId, long answerId, long winnerId, long questionAuthorId,
                                long acceptedById, Instant acceptedAt, String sourceEventId) {
+        // AI 助教不能领悬赏：关闭并退回冻结积分，避免赏金流向系统账号（Q-AI 护栏）。
+        if (SystemAccounts.isAi(winnerId)) {
+            bounties.findOpenByQuestion(questionId).ifPresent(bounty -> {
+                accounts.findByUserId(bounty.sponsorId()).ifPresentOrElse(
+                        sponsor -> closeAndRefund(bounty, sponsor, clock.instant()),
+                        () -> closeWithoutRefund(bounty, clock.instant()));
+            });
+            return;
+        }
         Optional<Bounty> found = bounties.findOpenByQuestion(questionId);
         if (found.isEmpty()) {
             return;

@@ -15,6 +15,8 @@ const ROLE_LABELS: Record<Role, string> = {
   TA: '助教',
   TEACHER: '教师',
   ADMIN: '管理员',
+  // AI 助教是系统内置账号，不在管理页创建/改派，仅需label映射满足 Record<Role> 完备性。
+  AI: 'AI助教',
 };
 
 function roleLabel(role: Role): string {

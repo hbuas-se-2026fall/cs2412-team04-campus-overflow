@@ -101,6 +101,9 @@ public class Question {
         if (answer.isDeleted()) {
             throw new BusinessRuleException("QA-1011", "已删除的回答不能被采纳");
         }
+        if (answer.cannotBeAccepted()) {
+            throw new BusinessRuleException("QA-1022", "AI 助教回答不能被采纳");
+        }
         if (answer.id() == null) {
             throw new BusinessRuleException("QA-1010", "回答尚未持久化");
         }

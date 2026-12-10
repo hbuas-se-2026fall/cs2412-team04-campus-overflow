@@ -14,4 +14,11 @@ public interface AnswerJpaRepository extends JpaRepository<AnswerJpaEntity, Long
     @Modifying
     @Query("update AnswerJpaEntity a set a.score = a.score + :delta where a.id = :id")
     int adjustScore(@Param("id") long id, @Param("delta") int delta);
+
+    @Query("select count(a) > 0 from AnswerJpaEntity a where a.questionId = :qid and a.aiGenerated = true")
+    boolean existsAiAnswerByQuestion(@Param("qid") long questionId);
+
+    @Query("select a.id from AnswerJpaEntity a "
+            + "where a.questionId = :qid and a.aiGenerated = true and a.deletedAt is null")
+    Optional<Long> findAiAnswerIdByQuestion(@Param("qid") long questionId);
 }
