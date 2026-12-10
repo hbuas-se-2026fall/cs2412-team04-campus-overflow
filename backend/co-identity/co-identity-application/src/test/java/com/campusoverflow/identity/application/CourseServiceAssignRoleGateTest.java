@@ -105,56 +105,47 @@ class CourseServiceAssignRoleGateTest {
     }
 
     @Test
-    @DisplayName("改派教师：非管理员且非当前课程教师 → 403 ID-3003")
-    void unrelatedUserCannotTransferTeacher() {
+    @DisplayName("非 ADMIN 设 TEACHER → 403 ID-3003（不新增接口，复用 assignRole）")
+    void nonAdminCannotSetTeacher() {
         Actor otherTeacher = new Actor(99L, "其他教师", Role.TEACHER);
-        assertThatThrownBy(() -> service.transferTeacher(otherTeacher, COURSE_ID, NEW_TEACHER_ID))
-                .isInstanceOf(ForbiddenException.class).hasMessageContaining("只有课程教师或管理员");
+        assertThatThrownBy(() -> service.assignRole(otherTeacher, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER))
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("只有管理员可以设置课程教师");
+
+        Actor currentTeacher = new Actor(CREATOR_ID, "王老师", Role.TEACHER);
+        assertThatThrownBy(() -> service.assignRole(currentTeacher, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER))
+                .isInstanceOf(ForbiddenException.class).hasMessageContaining("只有管理员可以设置课程教师");
     }
 
     @Test
-    @DisplayName("改派教师：新教师全局 STUDENT → 拒绝 ID-1014")
-    void transferToGlobalStudentRejected() {
+    @DisplayName("ADMIN 设 TEACHER：新教师全局 STUDENT → 拒绝 ID-1014")
+    void adminSetTeacherToGlobalStudentRejected() {
+        when(courses.findMember(COURSE_ID, NEW_TEACHER_ID))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, NEW_TEACHER_ID, NOW)));
         when(users.findById(NEW_TEACHER_ID)).thenReturn(Optional.of(user(NEW_TEACHER_ID, Role.STUDENT)));
-        assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, NEW_TEACHER_ID))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("不能担任课程教师");
+        assertThatThrownBy(() -> service.assignRole(admin, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("不能授予课程管理角色");
     }
 
     @Test
-    @DisplayName("改派教师：新教师用户不存在 → 404 ID-4001")
-    void transferToMissingUserRejected() {
+    @DisplayName("ADMIN 设 TEACHER：目标用户不存在 → 404 ID-4001")
+    void adminSetTeacherToMissingUserRejected() {
+        when(courses.findMember(COURSE_ID, NEW_TEACHER_ID))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, NEW_TEACHER_ID, NOW)));
         when(users.findById(NEW_TEACHER_ID)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, NEW_TEACHER_ID))
+        assertThatThrownBy(() -> service.assignRole(admin, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER))
                 .isInstanceOf(NotFoundException.class).hasMessageContaining("用户不存在");
     }
 
     @Test
-    @DisplayName("改派教师：同 ID / 非法 ID 在领域层被拒绝，成员行不被改动")
-    void transferToSameOrInvalidIdRejected() {
-        when(users.findById(CREATOR_ID)).thenReturn(Optional.of(user(CREATOR_ID, Role.TEACHER)));
-        CourseMember oldRow = CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW);
-        when(courses.findMember(COURSE_ID, CREATOR_ID)).thenReturn(Optional.of(oldRow));
-        when(users.findById(0L)).thenReturn(Optional.of(user(0L, Role.TEACHER)));
-
-        assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, CREATOR_ID))
-                .isInstanceOf(BusinessRuleException.class)
-                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1017"));
-        assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, 0L))
-                .isInstanceOf(BusinessRuleException.class)
-                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
-        assertThat(oldRow.role()).isEqualTo(CourseRole.TEACHER);
-    }
-
-    @Test
-    @DisplayName("改派教师：原教师降为 TA、新教师升为 TEACHER，teacherId 落库")
-    void transferTeacherSucceeds() {
+    @DisplayName("ADMIN 设 TEACHER：原教师降 TA、新教师升 TEACHER，teacherId 落库")
+    void adminSetTeacherTransfersCourseOwnership() {
         when(users.findById(NEW_TEACHER_ID)).thenReturn(Optional.of(user(NEW_TEACHER_ID, Role.TEACHER)));
         CourseMember oldRow = CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW);
         CourseMember newRow = CourseMember.student(COURSE_ID, NEW_TEACHER_ID, NOW);
         when(courses.findMember(COURSE_ID, CREATOR_ID)).thenReturn(Optional.of(oldRow));
         when(courses.findMember(COURSE_ID, NEW_TEACHER_ID)).thenReturn(Optional.of(newRow));
 
-        service.transferTeacher(admin, COURSE_ID, NEW_TEACHER_ID);
+        service.assignRole(admin, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER);
 
         Course course = courses.findById(COURSE_ID).orElseThrow();
         assertThat(course.teacherId()).isEqualTo(NEW_TEACHER_ID);
@@ -163,5 +154,18 @@ class CourseServiceAssignRoleGateTest {
         verify(courses).save(course);
         verify(courses).saveMember(oldRow);
         verify(courses).saveMember(newRow);
+    }
+
+    @Test
+    @DisplayName("ADMIN 设 TA 不触发教师改派（回归）")
+    void adminSetTaKeepsTeacherId() {
+        when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.TA)));
+        CourseMember targetRow = CourseMember.student(COURSE_ID, TARGET_ID, NOW);
+        when(courses.findMember(COURSE_ID, TARGET_ID)).thenReturn(Optional.of(targetRow));
+
+        service.assignRole(admin, COURSE_ID, TARGET_ID, CourseRole.TA);
+
+        assertThat(courses.findById(COURSE_ID).orElseThrow().teacherId()).isEqualTo(CREATOR_ID);
+        assertThat(targetRow.role()).isEqualTo(CourseRole.TA);
     }
 }

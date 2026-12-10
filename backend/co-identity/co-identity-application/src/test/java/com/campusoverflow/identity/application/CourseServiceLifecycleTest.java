@@ -3,7 +3,6 @@ package com.campusoverflow.identity.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -144,24 +143,25 @@ class CourseServiceLifecycleTest {
     }
 
     @Test
-    @DisplayName("ADMIN 改派教师：原教师降 TA、新教师升 TEACHER，随后可移除原教师")
-    void adminTransferTeacherThenRemoveOldTeacher() {
+    @DisplayName("ADMIN 经 assignRole 设 TEACHER：原教师降 TA、新教师升 TEACHER，随后可移除原教师")
+    void adminSetTeacherThenRemoveOldTeacher() {
         CourseMember oldRow = CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW);
+        CourseMember newRow = CourseMember.student(COURSE_ID, NEW_TEACHER_ID, NOW);
         when(courses.findMember(COURSE_ID, CREATOR_ID)).thenReturn(Optional.of(oldRow));
-        when(courses.findMember(COURSE_ID, NEW_TEACHER_ID)).thenReturn(Optional.empty());
+        when(courses.findMember(COURSE_ID, NEW_TEACHER_ID)).thenReturn(Optional.of(newRow));
         when(users.findById(NEW_TEACHER_ID)).thenReturn(Optional.of(
                 com.campusoverflow.identity.domain.User.reconstitute(NEW_TEACHER_ID, "u9", "新教师", "u9@c.cn",
                         "h", Role.TEACHER, com.campusoverflow.identity.domain.UserStatus.ACTIVE, true,
                         null, null, NOW, 0)));
 
-        service.transferTeacher(admin, COURSE_ID, NEW_TEACHER_ID);
+        service.assignRole(admin, COURSE_ID, NEW_TEACHER_ID, CourseRole.TEACHER);
 
         assertThat(course.teacherId()).isEqualTo(NEW_TEACHER_ID);
         assertThat(oldRow.role()).isEqualTo(CourseRole.TA);
+        assertThat(newRow.role()).isEqualTo(CourseRole.TEACHER);
         verify(courses).save(course);
         verify(courses).saveMember(oldRow);
-        verify(courses).saveMember(argThat(m -> m.courseId() == COURSE_ID
-                && m.userId() == NEW_TEACHER_ID && m.role() == CourseRole.TEACHER));
+        verify(courses).saveMember(newRow);
 
         // 改派后原教师已是 TA，不再受 ID-1015 保护，可以移除。
         service.removeMember(admin, COURSE_ID, CREATOR_ID);
