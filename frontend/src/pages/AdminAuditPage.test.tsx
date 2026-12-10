@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAuditPage } from './AdminAuditPage';
@@ -112,5 +112,56 @@ describe('AdminAuditPage 完整审计页', () => {
     await waitFor(() => expect(api.adminAudit).toHaveBeenCalledWith(2, 20));
     expect(await screen.findByText('ACTION_21')).toBeInTheDocument();
     expect(screen.getAllByText(/第 2 \/ 2 页/).length).toBeGreaterThan(0);
+  });
+
+  it('动作列显示中文名，title 保留原始动作码', async () => {
+    vi.mocked(api.adminAudit).mockResolvedValue({
+      items: [{ ...entry(1), action: 'COURSE_TEACHER_TRANSFERRED' }],
+      total: 1,
+      page: 1,
+      size: 20,
+    });
+    renderPage();
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('课程教师改派')).toHaveAttribute('title', 'COURSE_TEACHER_TRANSFERRED');
+  });
+
+  it('按动作/操作人/时间筛选并回到第一页', async () => {
+    vi.mocked(api.adminAudit).mockImplementation((page = 1) => Promise.resolve(pageOf(page)));
+    renderPage('/admin/audit?page=2');
+    await screen.findByText('ACTION_21');
+
+    fireEvent.change(screen.getByLabelText('动作筛选'), { target: { value: 'LOGIN_SUCCESS' } });
+    fireEvent.change(screen.getByLabelText('操作人筛选'), { target: { value: '系统管理员' } });
+    fireEvent.change(screen.getByLabelText('开始时间'), { target: { value: '2026-12-10T09:00' } });
+    fireEvent.change(screen.getByLabelText('结束时间'), { target: { value: '2026-12-10T10:00' } });
+    fireEvent.submit(screen.getByLabelText('动作筛选').closest('form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(api.adminAudit).toHaveBeenCalledWith(1, 20, {
+        action: 'LOGIN_SUCCESS',
+        actor: '系统管理员',
+        from: new Date('2026-12-10T09:00').toISOString(),
+        to: new Date('2026-12-10T10:00').toISOString(),
+      }),
+    );
+  });
+
+  it('筛选无结果时显示筛选空态', async () => {
+    vi.mocked(api.adminAudit).mockResolvedValue({ items: [], total: 0, page: 1, size: 20 });
+    renderPage('/admin/audit?action=LOGIN_SUCCESS');
+
+    expect(await screen.findByText('没有符合条件的审计记录。')).toBeInTheDocument();
+  });
+
+  it('重置筛选后请求回到无筛选第一页', async () => {
+    vi.mocked(api.adminAudit).mockImplementation((page = 1) => Promise.resolve(pageOf(page)));
+    renderPage('/admin/audit?action=LOGIN_SUCCESS&actor=%E7%B3%BB%E7%BB%9F%E7%AE%A1%E7%90%86%E5%91%98');
+    await screen.findByText('ACTION_1');
+
+    fireEvent.click(screen.getByRole('button', { name: '重置' }));
+
+    await waitFor(() => expect(api.adminAudit).toHaveBeenLastCalledWith(1, 20));
   });
 });

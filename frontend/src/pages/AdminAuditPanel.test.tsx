@@ -39,7 +39,8 @@ describe('AdminAuditPanel 最近审计', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('COURSE_TEACHER_TRANSFERRED')).toBeInTheDocument();
+    const actionCell = await screen.findByText('课程教师改派');
+    expect(actionCell).toHaveAttribute('title', 'COURSE_TEACHER_TRANSFERRED');
     expect(screen.getByText('系统管理员（1）')).toBeInTheDocument();
     expect(screen.getByText('COURSE #1')).toBeInTheDocument();
     expect(screen.getByText('teacher 2 -> 3')).toBeInTheDocument();

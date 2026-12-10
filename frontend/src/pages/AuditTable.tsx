@@ -1,3 +1,4 @@
+import { auditActionLabel } from '../lib/auditActions';
 import type { AuditEntry } from '../types';
 
 function timeLabel(value: string): string {
@@ -35,9 +36,7 @@ export function AuditTable({ items }: { items: AuditEntry[] }) {
           {items.map((entry) => (
             <tr key={entry.id}>
               <td>{timeLabel(entry.createdAt)}</td>
-              <td>
-                <code>{entry.action}</code>
-              </td>
+              <td title={entry.action}>{auditActionLabel(entry.action)}</td>
               <td>{actorLabel(entry)}</td>
               <td>{targetLabel(entry)}</td>
               <td>{entry.detail ?? '—'}</td>

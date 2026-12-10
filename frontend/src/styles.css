@@ -969,6 +969,27 @@ article h1 {
 .pager-jump input {
   width: 72px;
 }
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.audit-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.audit-filters input,
+.audit-filters select {
+  min-width: 160px;
+}
 .inline-label {
   display: inline-flex;
   align-items: center;

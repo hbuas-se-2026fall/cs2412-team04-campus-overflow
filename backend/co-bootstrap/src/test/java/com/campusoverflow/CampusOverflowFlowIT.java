@@ -1129,6 +1129,66 @@ class CampusOverflowFlowIT {
     }
 
     /**
+     * 审计查看模块 3 回归：action / actor / 时间筛选。
+     * actor 使用独立账号，避免登录审计行干扰计数。
+     */
+    @Test
+    void 管理员审计日志筛选回归() throws Exception {
+        String callerUsername = "AUD9002";
+        adminUsers.createStaff(new Actor(0L, "IT 筛选", Role.ADMIN),
+                new CreateStaffCommand(callerUsername, "筛选调用员",
+                        "audit-filter-caller@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+        long targetId = adminUsers.createStaff(new Actor(0L, "IT 筛选", Role.ADMIN),
+                new CreateStaffCommand("AUD9003", "筛选对象",
+                        "audit-filter-target@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+
+        Instant base = Instant.now().minus(Duration.ofHours(2));
+        insertAudit("AUDIT_IT_FILTER_A", targetId, "1", "old-a", base);
+        insertAudit("AUDIT_IT_FILTER_A", targetId, "2", "mid-a", base.plusSeconds(3600));
+        insertAudit("AUDIT_IT_FILTER_B", targetId, "3", "new-b", base.plusSeconds(7200));
+
+        MockHttpSession admin = login(callerUsername);
+
+        mvc.perform(get("/api/v1/admin/audit").param("action", "AUDIT_IT_FILTER_A").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].detail").value("mid-a"))
+                .andExpect(jsonPath("$.items[1].detail").value("old-a"));
+
+        mvc.perform(get("/api/v1/admin/audit").param("actor", "筛选对象").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+
+        mvc.perform(get("/api/v1/admin/audit").param("actor", "AUD9003").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+
+        mvc.perform(get("/api/v1/admin/audit")
+                        .param("actor", "筛选对象")
+                        .param("action", "AUDIT_IT_FILTER_A")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
+
+        mvc.perform(get("/api/v1/admin/audit")
+                        .param("actor", "筛选对象")
+                        .param("from", base.plusSeconds(1800).toString())
+                        .param("to", base.plusSeconds(5400).toString())
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].detail").value("mid-a"));
+    }
+
+    private void insertAudit(String action, long actorId, String targetId, String detail, Instant at) {
+        jdbc.update("""
+                INSERT INTO audit_log (action, actor_id, target_type, target_id, detail, created_at)
+                VALUES (?, ?, 'IT', ?, ?, ?)
+                """, action, actorId, targetId, detail, UtcTime.toDb(at));
+    }
+
+    /**
      * 构造 BUG-007 现场：ADMIN + 原 TEACHER + 全局 TA（新教师）+ 学生 + 一门课程，
      * 由 ADMIN 通过正式接口把全局 TA 改派为课程 TEACHER。
      */
