@@ -43,7 +43,7 @@ export function AskPage() {
         body,
         tags: tagList,
       });
-      navigate(`/questions/${id}`);
+      navigate(`/questions/${id}`, { state: { justAsked: true } });
     } catch (e) {
       setError(errorMessage(e));
     }
