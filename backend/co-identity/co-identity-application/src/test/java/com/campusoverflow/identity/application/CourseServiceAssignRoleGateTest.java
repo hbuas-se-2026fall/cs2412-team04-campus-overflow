@@ -3,6 +3,7 @@ package com.campusoverflow.identity.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.campusoverflow.identity.domain.Course;
@@ -36,6 +37,7 @@ class CourseServiceAssignRoleGateTest {
     private UserRepository users;
     private CourseRepository courses;
     private CourseService service;
+    private Course course;
     private final Actor admin = new Actor(ADMIN_ID, "管理员", Role.ADMIN);
 
     @BeforeEach
@@ -44,7 +46,7 @@ class CourseServiceAssignRoleGateTest {
         courses = mock(CourseRepository.class);
         service = new CourseService(courses, users, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        Course course = Course.reconstitute(COURSE_ID, "CS2001", "数据结构", "2026-秋", CREATOR_ID, NOW);
+        course = Course.reconstitute(COURSE_ID, "CS2001", "数据结构", "2026-秋", CREATOR_ID, NOW);
         when(courses.findById(COURSE_ID)).thenReturn(Optional.of(course));
         when(users.findById(CREATOR_ID)).thenReturn(Optional.of(user(CREATOR_ID, Role.TEACHER)));
         when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.STUDENT)));
@@ -90,14 +92,77 @@ class CourseServiceAssignRoleGateTest {
     }
 
     @Test
-    @DisplayName("ADMIN 降级课程教师：走 adminChangeRole 通道，改派闭环")
-    void adminCanDemoteCourseTeacher() {
+    @DisplayName("ADMIN 直接降级当前课程教师：拒绝 ID-1015，必须先任命新教师")
+    void adminCannotDemoteCurrentTeacherDirectly() {
         when(courses.findMember(COURSE_ID, CREATOR_ID))
                 .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW)));
-        when(users.findById(CREATOR_ID)).thenReturn(Optional.of(user(CREATOR_ID, Role.STUDENT)));
 
-        service.assignRole(admin, COURSE_ID, CREATOR_ID, CourseRole.STUDENT);
+        assertThatThrownBy(() -> service.assignRole(admin, COURSE_ID, CREATOR_ID, CourseRole.STUDENT))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("先把另一名成员任命为课程教师");
+    }
 
-        assertThat(courses.findMember(COURSE_ID, CREATOR_ID).orElseThrow().role()).isEqualTo(CourseRole.STUDENT);
+    @Test
+    @DisplayName("ADMIN 改派课程教师：新教师提升、旧教师降 TA、course.teacherId 同步")
+    void adminTransfersCourseTeacherAndDemotesOld() {
+        when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.TEACHER)));
+        when(courses.findMember(COURSE_ID, TARGET_ID))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, TARGET_ID, NOW)));
+        when(courses.findMember(COURSE_ID, CREATOR_ID))
+                .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW)));
+
+        service.assignRole(admin, COURSE_ID, TARGET_ID, CourseRole.TEACHER);
+
+        assertThat(course.teacherId()).isEqualTo(TARGET_ID);
+        assertThat(courses.findMember(COURSE_ID, TARGET_ID).orElseThrow().role()).isEqualTo(CourseRole.TEACHER);
+        assertThat(courses.findMember(COURSE_ID, CREATOR_ID).orElseThrow().role()).isEqualTo(CourseRole.TA);
+        verify(courses).updateTeacher(COURSE_ID, TARGET_ID);
+    }
+
+    @Test
+    @DisplayName("ADMIN 可把全局 TA 改派为课程教师（TA 课程教师随后可管理）")
+    void adminCanTransferToGlobalTa() {
+        when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.TA)));
+        when(courses.findMember(COURSE_ID, TARGET_ID))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, TARGET_ID, NOW)));
+        when(courses.findMember(COURSE_ID, CREATOR_ID))
+                .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW)));
+
+        service.assignRole(admin, COURSE_ID, TARGET_ID, CourseRole.TEACHER);
+
+        assertThat(course.teacherId()).isEqualTo(TARGET_ID);
+        assertThat(courses.findMember(COURSE_ID, TARGET_ID).orElseThrow().role()).isEqualTo(CourseRole.TEACHER);
+    }
+
+    @Test
+    @DisplayName("课程教师（全局 TA）可以调整普通成员角色")
+    void globalTaCourseTeacherCanAssignRole() {
+        course = Course.reconstitute(COURSE_ID, "CS2001", "数据结构", "2026-秋", TARGET_ID, NOW);
+        when(courses.findById(COURSE_ID)).thenReturn(Optional.of(course));
+        when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.TA)));
+        when(users.findById(7L)).thenReturn(Optional.of(user(7L, Role.TA)));
+        when(courses.findMember(COURSE_ID, TARGET_ID))
+                .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, TARGET_ID, NOW)));
+        when(courses.findMember(COURSE_ID, 7L))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, 7L, NOW)));
+
+        service.assignRole(new Actor(TARGET_ID, "课程教师", Role.TA), COURSE_ID, 7L, CourseRole.TA);
+
+        assertThat(courses.findMember(COURSE_ID, 7L).orElseThrow().role()).isEqualTo(CourseRole.TA);
+    }
+
+    @Test
+    @DisplayName("非 ADMIN 课程教师不能改派另一位成员为课程教师")
+    void courseTeacherCannotTransferTeacher() {
+        when(courses.findMember(COURSE_ID, CREATOR_ID))
+                .thenReturn(Optional.of(CourseMember.teacher(COURSE_ID, CREATOR_ID, NOW)));
+        when(courses.findMember(COURSE_ID, TARGET_ID))
+                .thenReturn(Optional.of(CourseMember.student(COURSE_ID, TARGET_ID, NOW)));
+        when(users.findById(TARGET_ID)).thenReturn(Optional.of(user(TARGET_ID, Role.TEACHER)));
+
+        assertThatThrownBy(() -> service.assignRole(
+                new Actor(CREATOR_ID, "课程教师", Role.TEACHER), COURSE_ID, TARGET_ID, CourseRole.TEACHER))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("只有管理员可以改派课程教师");
     }
 }

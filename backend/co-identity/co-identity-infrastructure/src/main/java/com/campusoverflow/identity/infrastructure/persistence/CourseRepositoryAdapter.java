@@ -32,6 +32,14 @@ public class CourseRepositoryAdapter implements CourseRepository {
     }
 
     @Override
+    public void updateTeacher(long courseId, long teacherId) {
+        CourseJpaEntity e = courses.findById(courseId)
+                .orElseThrow(() -> new IllegalStateException("课程不存在: " + courseId));
+        e.setTeacherId(teacherId);
+        courses.save(e);
+    }
+
+    @Override
     public Optional<Course> findById(long id) {
         return courses.findById(id).map(CourseRepositoryAdapter::toDomain);
     }

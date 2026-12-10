@@ -7,13 +7,15 @@ import { confirmDestructive } from '../../lib/confirm';
 import type { CourseMember, CourseRole } from '../../types';
 
 /**
- * 课程成员管理（教师 / 助教 / 管理员）：成员列表 + 任命改派。
+ * 课程成员管理（课程教师 / 管理员）：成员列表 + 任命改派。
  *
  * 后端契约：
  *   GET    /v1/courses/{id}/members          → [{ userId, displayName, role }]
  *   PUT    /v1/courses/{id}/members/{userId}  → 204（body: { role: STUDENT|TA|TEACHER }）
  *   DELETE /v1/courses/{id}/members/{userId}  → 204（本人退出 / 教师或管理员移除）
- * 权限由后端判定（非课程管理者返回 403），前端只做入口显隐。
+ *
+ * 权限：课程教师（含全局 TA 被改派的课程教师）与 ADMIN 可写；课程 TA/学生只读。
+ * 管理员把成员设为 TEACHER 时，后端会自动转交课程教师并降级旧教师；成功后整表重载。
  */
 
 const ROLES: { value: CourseRole; label: string }[] = [
@@ -39,11 +41,16 @@ export function CourseManagePage() {
   const [removingId, setRemovingId] = useState<number | null>(null);
 
   const isAdmin = me?.role === 'ADMIN';
-  // 可写角色：管理员全课程可写；全局教师可写自己的课；助教只读（按评审意见）
-  const canWrite = isAdmin || me?.role === 'TEACHER';
-  const canRemove = canWrite;
-  /** 当前登录者若就是这门课的教师，自己那一行不允许再改自己的角色 */
-  const selfLocked = (member: CourseMember) => !isAdmin && me?.role === 'TEACHER' && member.userId === me.id;
+  const myMember = members?.find((m) => m.userId === me?.id) ?? null;
+  // 权限按课程成员行判断：全局教师只对自己任课的课程可写；改派后的 TA 课程教师也可写。
+  const canWrite = Boolean(me) && (isAdmin || myMember?.role === 'TEACHER');
+  const lockedReason = (member: CourseMember) => {
+    if (!canWrite) return '只读';
+    if (member.role === 'TEACHER') {
+      return isAdmin ? '请任命其他成员为新教师，不能直接降级当前教师' : '不能修改自己的课程角色';
+    }
+    return '';
+  };
 
   const load = useCallback(() => {
     if (!Number.isFinite(courseId)) {
@@ -65,21 +72,32 @@ export function CourseManagePage() {
 
   const assign = async (member: CourseMember, role: CourseRole) => {
     if (role === member.role) return;
+    if (role === 'TEACHER') {
+      const currentTeacher = members?.find((m) => m.role === 'TEACHER' && m.userId !== member.userId);
+      const transferNote = currentTeacher
+        ? `原教师 ${currentTeacher.displayName} 会自动转为助教（全局学生则转为学生）。`
+        : '课程教师将转交给该成员。';
+      if (!confirmDestructive(`确认将 ${member.displayName} 设为课程教师？${transferNote}`)) return;
+    }
+
     setSavingId(member.userId);
     setNotice('');
     setActionError('');
     try {
       await api.assignCourseRole(courseId, member.userId, role);
-      setNotice(`已将 ${member.displayName} 设为${roleLabel(role)}`);
-      if (role === 'TEACHER') {
-        // 课程只允许一位教师：后端若把原教师降级，就地更新会让本地出现两个「教师」，
-        // 所以这条路径必须整体重载，保证「双教师不共存」的显示与后端一致。
+      setNotice(
+        role === 'TEACHER'
+          ? `已将 ${member.displayName} 设为课程教师，原教师已自动转交`
+          : `已将 ${member.displayName} 设为${roleLabel(role)}`,
+      );
+      // 课程只允许一位教师：改派会同时影响旧教师行，必须整体重载
+      if (role === 'TEACHER' || member.role === 'TEACHER') {
         load();
       } else {
-        // 其余角色就地更新，避免整表闪烁
         setMembers((prev) => prev?.map((m) => (m.userId === member.userId ? { ...m, role } : m)) ?? prev);
       }
     } catch (e: unknown) {
+      // 操作失败只显示在操作区，绝不能清空成员表（避免把 403 伪装成加载失败）
       setActionError(errorMessage(e));
     } finally {
       setSavingId(null);
@@ -147,9 +165,10 @@ export function CourseManagePage() {
                 member={m}
                 saving={savingId === m.userId}
                 removing={removingId === m.userId}
-                canAssign={canWrite && !selfLocked(m)}
-                canRemove={canRemove && !selfLocked(m)}
-                lockedReason={selfLocked(m) ? '不能修改自己的课程角色' : canWrite ? '' : '只读'}
+                canAssign={canWrite && m.role !== 'TEACHER'}
+                canRemove={canWrite && m.role !== 'TEACHER'}
+                allowTeacherRole={isAdmin}
+                lockedReason={lockedReason(m)}
                 onAssign={(role) => void assign(m, role)}
                 onRemove={() => void remove(m)}
               />
@@ -159,7 +178,8 @@ export function CourseManagePage() {
       )}
 
       <p className="muted">
-        说明：助教/教师可在课程内认证回答、发起悬赏；改派会立即生效，但不影响该成员已有的回答与评论。
+        说明：管理员把成员设为课程教师时，系统会自动把原教师转为助教（全局学生则转为学生），并同步课程拥有者；
+        课程 TA 只读，不能调整成员角色。改派不影响该成员已有的回答与评论。
       </p>
     </div>
   );
@@ -171,6 +191,7 @@ function MemberRow({
   removing,
   canAssign,
   canRemove,
+  allowTeacherRole,
   lockedReason,
   onAssign,
   onRemove,
@@ -180,6 +201,8 @@ function MemberRow({
   removing: boolean;
   canAssign: boolean;
   canRemove: boolean;
+  /** 只有 ADMIN 能把成员任命为课程 TEACHER（完整改派） */
+  allowTeacherRole: boolean;
   /** 非空时该行只读，并显示原因（自己 / 助教只读） */
   lockedReason: string;
   onAssign: (role: CourseRole) => void;
@@ -201,7 +224,7 @@ function MemberRow({
             aria-label={`${member.displayName} 的课程角色`}
           >
             {ROLES.map((r) => (
-              <option key={r.value} value={r.value}>
+              <option key={r.value} value={r.value} disabled={r.value === 'TEACHER' && !allowTeacherRole}>
                 {r.label}
               </option>
             ))}
@@ -213,7 +236,6 @@ function MemberRow({
           >
             {saving ? '保存中…' : '任命'}
           </button>
-          {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派 */}
           {canRemove && member.role !== 'TEACHER' && (
             <button className="danger" disabled={saving || removing} onClick={onRemove}>
               {removing ? '移除中…' : '移除'}
