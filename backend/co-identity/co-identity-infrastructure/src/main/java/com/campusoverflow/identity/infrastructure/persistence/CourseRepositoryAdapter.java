@@ -4,6 +4,7 @@ import com.campusoverflow.identity.domain.Course;
 import com.campusoverflow.identity.domain.CourseMember;
 import com.campusoverflow.identity.domain.CourseRepository;
 import com.campusoverflow.identity.domain.CourseRole;
+import com.campusoverflow.shared.domain.NotFoundException;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
@@ -23,7 +24,13 @@ public class CourseRepositoryAdapter implements CourseRepository {
     @Override
     public Course save(Course course) {
         if (course.id() != null) {
-            return course; // 课程创建后字段不可变
+            // 课程创建后 code/name/term/createdAt 不可变，但教师改派（Q-73）需要更新 teacher_id。
+            // 必须取受管实体再改值，依赖 JPA 脏检查；不能 new 一个新实体（IDENTITY 会执行 insert）。
+            CourseJpaEntity existing = courses.findById(course.id())
+                    .orElseThrow(() -> new NotFoundException("ID-4002", "课程不存在"));
+            existing.setTeacherId(course.teacherId());
+            courses.save(existing);
+            return course;
         }
         CourseJpaEntity saved = courses.save(new CourseJpaEntity(course.code(), course.name(), course.term(),
                 course.teacherId(), course.createdAt()));

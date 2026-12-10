@@ -16,7 +16,7 @@ public class Course {
     private final String code;
     private final String name;
     private final String term;
-    private final long teacherId;
+    private long teacherId;
     private final Instant createdAt;
 
     private Course(Long id, String code, String name, String term, long teacherId, Instant createdAt) {
@@ -48,6 +48,23 @@ public class Course {
             throw new IllegalStateException("ID 已分配");
         }
         this.id = id;
+    }
+
+    /**
+     * 改派课程教师（Q-73 / Bug 1）。课程代码、名称、学期与创建时间仍不可变，仅 teacherId 可变更；
+     * 成员行（原教师降级、新教师置 TEACHER）由应用层在同一事务内完成。
+     */
+    public void transferTeacher(long newTeacherId) {
+        if (id == null) {
+            throw new IllegalStateException("课程尚未持久化，不能改派教师");
+        }
+        if (newTeacherId <= 0) {
+            throw new BusinessRuleException("ID-1016", "新教师 ID 非法");
+        }
+        if (newTeacherId == teacherId) {
+            throw new BusinessRuleException("ID-1017", "新教师不能与原教师相同");
+        }
+        this.teacherId = newTeacherId;
     }
 
     public Long id() { return id; }

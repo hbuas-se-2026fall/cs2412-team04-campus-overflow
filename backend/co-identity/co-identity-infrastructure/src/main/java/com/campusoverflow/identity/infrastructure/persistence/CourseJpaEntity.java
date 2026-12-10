@@ -47,5 +47,7 @@ public class CourseJpaEntity {
     public String getName() { return name; }
     public String getTerm() { return term; }
     public long getTeacherId() { return teacherId; }
+    /** 教师改派（Q-73）：课程其他字段仍不可变，仅 teacher_id 可被更新。 */
+    public void setTeacherId(long teacherId) { this.teacherId = teacherId; }
     public Instant getCreatedAt() { return createdAt; }
 }

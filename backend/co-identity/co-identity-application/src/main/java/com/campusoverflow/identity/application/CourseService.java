@@ -84,6 +84,48 @@ public class CourseService {
         courses.saveMember(member);
     }
 
+    /**
+     * 改派课程教师（Q-73 / Bug 1）：在单个事务内原子完成
+     * 权限校验 → 新教师全局非 STUDENT 校验 → 更新 Course.teacherId → 原教师成员降级（TA）
+     * → 新教师成员升为 TEACHER（不存在则建行）。
+     *
+     * <p>权限口径与 {@link #assignRole} 一致：全局 ADMIN，或全局 TEACHER 且当前就是本课程教师。
+     * 原教师与新教师的角色变更都走 adminChangeRole 通道，避免被 ID-1013 拦截。
+     * 接口形态待魏志国拍板，本实现先固定为 PUT /api/v1/courses/{courseId}/teacher。
+     */
+    @Transactional
+    public void transferTeacher(Actor actor, long courseId, long newTeacherId) {
+        Course course = loadCourse(courseId);
+        if (!actor.isAdmin()
+                && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
+            throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以改派教师");
+        }
+        User target = users.findById(newTeacherId)
+                .orElseThrow(() -> new NotFoundException("ID-4001", "新教师用户不存在"));
+        if (target.role() == Role.STUDENT) {
+            throw new BusinessRuleException("ID-1014",
+                    "目标用户全局角色为 STUDENT，不能担任课程教师（先提升其全局角色）");
+        }
+        // 领域校验（非法 ID / 与原教师相同）先于任何成员行变更，避免半成品状态。
+        long oldTeacherId = course.teacherId();
+        course.transferTeacher(newTeacherId);
+
+        CourseMember oldMember = courses.findMember(courseId, oldTeacherId).orElse(null);
+        if (oldMember != null) {
+            oldMember.adminChangeRole(CourseRole.TA);
+            courses.saveMember(oldMember);
+        }
+
+        CourseMember newMember = courses.findMember(courseId, newTeacherId).orElse(null);
+        if (newMember == null) {
+            courses.saveMember(CourseMember.teacher(courseId, newTeacherId, clock.instant()));
+        } else {
+            newMember.adminChangeRole(CourseRole.TEACHER);
+            courses.saveMember(newMember);
+        }
+        courses.save(course);
+    }
+
     /** 退出课程（本人）或移除成员（课程教师/管理员，Q-73 课程成员生命周期闭环，2026-11-29）。
      * 课程 TEACHER 行不可退出/被移除（ID-1015）：课程不能无主，先由管理员 assignRole 改派后
      * 再移除；与 join/create 同口径，课程成员变更暂不写审计（v1.1 统一补）。 */
