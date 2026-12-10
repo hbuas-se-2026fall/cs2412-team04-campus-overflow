@@ -82,7 +82,14 @@ function hasCjk(text: string): boolean {
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
     const byCode = BY_CODE[e.code];
-    if (byCode) return byCode;
+    if (byCode) {
+      // AUTH-401 既用于会话失效，也用于登录失败（错误密码/禁用账号）。
+      // 后端给了具体中文原因时优先透出，避免错误密码也显示“登录已过期”。
+      if (e.code === 'AUTH-401' && e.message !== '请先登录' && hasCjk(e.message)) {
+        return e.message;
+      }
+      return byCode;
+    }
     // 业务码没收录、但后端给了中文说明时，优先用后端那句（比「请求参数有误」更具体）；
     // 英文/为空才退回按状态码兜底，避免把英文原文透到界面上。
     if (hasCjk(e.message)) return e.message;
