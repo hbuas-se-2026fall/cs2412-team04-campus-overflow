@@ -3,14 +3,22 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth-context';
 import { errorMessage } from '../errors';
-import type { Page, QuestionSummary, SearchResult } from '../types';
+import type { Course, Page, QuestionSummary, SearchResult } from '../types';
 import { QuestionMain, QuestionRow } from '../components/QuestionRow';
 import { PAGE_SIZE, clampPage } from '../lib/paging';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: '最新' },
+  { value: 'active', label: '最近活跃' },
+  { value: 'hot', label: '得分最高' },
+  { value: 'relevance', label: '相关度' },
+] as const;
 
 export function QuestionListPage() {
   const { me } = useAuth();
   const [data, setData] = useState<Page<QuestionSummary | SearchResult> | null>(null);
   const [tags, setTags] = useState<{ name: string; questionCount: number }[]>([]);
+  const [courseCatalog, setCourseCatalog] = useState<Course[]>([]);
   // 审计：热门标签失败被静默吞掉，侧栏空白与「没有标签」无法区分
   const [tagsError, setTagsError] = useState(false);
   const [tagsReloadKey, setTagsReloadKey] = useState(0);
@@ -39,6 +47,22 @@ export function QuestionListPage() {
       })
       .catch(() => setTagsError(true));
   }, [tagsReloadKey]);
+
+  // 带有 ?courseId= 时解析可读课程名，避免只展示「课程 #1」
+  useEffect(() => {
+    if (courseId === undefined) return;
+    if (me?.courses?.some((c) => c.id === courseId)) return;
+    if (courseCatalog.some((c) => c.id === courseId)) return;
+    api
+      .courses()
+      .then(setCourseCatalog)
+      .catch(() => undefined);
+  }, [courseId, me, courseCatalog]);
+
+  const activeCourse =
+    courseId === undefined
+      ? undefined
+      : (me?.courses?.find((c) => c.id === courseId) ?? courseCatalog.find((c) => c.id === courseId));
 
   // 筛选条件变化时回到第 1 页，避免停在越界页码上看到空白
   useEffect(() => {
@@ -85,16 +109,6 @@ export function QuestionListPage() {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
           />
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="newest">最新</option>
-            <option value="active">最近活跃</option>
-            <option value="hot">得分最高</option>
-            <option value="relevance">相关度</option>
-          </select>
-          <label className="check">
-            <input type="checkbox" checked={unanswered} onChange={(e) => setUnanswered(e.target.checked)} />
-            仅看未回答
-          </label>
           {me && (
             <Link className="primary" to="/ask">
               我要提问
@@ -102,17 +116,48 @@ export function QuestionListPage() {
           )}
         </div>
 
-        {/* 审计 P-52：从课程卡片跳转带进来的 ?courseId= 原先在界面上不可见、也无法清除 */}
+        <div className="filter-bar">
+          <div className="sort-tabs" role="tablist" aria-label="排序方式">
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="tab"
+                aria-selected={sort === opt.value}
+                className={`sort-tab ${sort === opt.value ? 'active' : ''}`}
+                onClick={() => setSort(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={unanswered} onChange={(e) => setUnanswered(e.target.checked)} />
+            仅看未回答
+          </label>
+        </div>
+
+        {/* 审计 P-52：显示可读课程名，支持一键清除 */}
         {courseId !== undefined && (
-          <p className="muted">
-            课程筛选：<b>课程 #{courseId}</b> <Link to="/">清除（回到全部问题）</Link>
-          </p>
+          <div className="active-filters">
+            <span className="filter-chip">
+              课程：{activeCourse ? `${activeCourse.code} ${activeCourse.name}` : `课程 #${courseId}`}
+              <Link to="/" aria-label="清除课程筛选">
+                ×
+              </Link>
+            </span>
+          </div>
         )}
 
         {activeTag && (
-          <p className="muted">
-            标签筛选：<b>{activeTag}</b> <button onClick={() => setActiveTag(undefined)}>清除</button>
-          </p>
+          <div className="active-filters">
+            <span className="filter-chip">
+              标签：{activeTag}
+              <button type="button" onClick={() => setActiveTag(undefined)} aria-label="清除标签筛选">
+                ×
+              </button>
+            </span>
+          </div>
         )}
 
         {error && (
@@ -211,6 +256,23 @@ export function QuestionListPage() {
               </button>
             ))}
             {tags.length === 0 && <p className="muted">暂无标签</p>}
+          </div>
+        )}
+        {me && me.courses && me.courses.length > 0 && (
+          <div className="aside-section">
+            <h3>我的课程</h3>
+            <div className="course-pills">
+              {me.courses.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/?courseId=${c.id}`}
+                  className={`course-pill ${courseId === c.id ? 'active' : ''}`}
+                >
+                  <span className="course-pill-code">{c.code}</span>
+                  <span>{c.name}</span>
+                </Link>
+              ))}
+            </div>
           </div>
         )}
       </aside>
