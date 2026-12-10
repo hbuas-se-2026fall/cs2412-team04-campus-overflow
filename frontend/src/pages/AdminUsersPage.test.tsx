@@ -25,6 +25,7 @@ vi.mock('../api', () => {
       changeRole: vi.fn(),
       disableUser: vi.fn(),
       createStaff: vi.fn(),
+      adminAudit: vi.fn(),
     },
   };
 });
@@ -32,6 +33,7 @@ vi.mock('../api', () => {
 describe('AdminUsersPage 禁用账号', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.adminAudit).mockResolvedValue({ items: [], total: 0, page: 1, size: 20 });
   });
 
   afterEach(() => {
