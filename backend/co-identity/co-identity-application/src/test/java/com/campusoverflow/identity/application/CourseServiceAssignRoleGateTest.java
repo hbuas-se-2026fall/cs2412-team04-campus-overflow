@@ -120,7 +120,8 @@ class CourseServiceAssignRoleGateTest {
         assertThat(course.teacherId()).isEqualTo(TARGET_ID);
         assertThat(courses.findMember(COURSE_ID, TARGET_ID).orElseThrow().role()).isEqualTo(CourseRole.TEACHER);
         assertThat(courses.findMember(COURSE_ID, CREATOR_ID).orElseThrow().role()).isEqualTo(CourseRole.TA);
-        verify(courses).updateTeacher(COURSE_ID, TARGET_ID);
+        // BUG-007：teacherId 走 save 落库；#311：审计照常记录。
+        verify(courses).save(course);
         assertThat(audits).contains("COURSE_TEACHER_TRANSFERRED");
     }
 

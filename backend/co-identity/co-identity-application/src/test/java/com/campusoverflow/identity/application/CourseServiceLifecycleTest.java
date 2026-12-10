@@ -176,10 +176,10 @@ class CourseServiceLifecycleTest {
                         "h", Role.TEACHER, com.campusoverflow.identity.domain.UserStatus.ACTIVE, true,
                         null, null, NOW, 0)));
 
-        // 管理员把 6 号任命为新教师：旧教师 8 号自动降为 STUDENT，teacherId 同步到 6
+        // BUG-007：管理员把 6 号任命为新教师，旧教师 8 号统一降为 TA，teacherId 同步到 6
         service.assignRole(admin, COURSE_ID, 6L, CourseRole.TEACHER);
         assertThat(courses.findById(COURSE_ID).orElseThrow().teacherId()).isEqualTo(6L);
-        assertThat(courses.findMember(COURSE_ID, 8L).orElseThrow().role()).isEqualTo(CourseRole.STUDENT);
+        assertThat(courses.findMember(COURSE_ID, 8L).orElseThrow().role()).isEqualTo(CourseRole.TA);
 
         // 旧教师已不是 TEACHER 行，ADMIN 可以移除
         service.removeMember(admin, COURSE_ID, 8L);
