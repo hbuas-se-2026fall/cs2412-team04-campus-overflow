@@ -20,6 +20,8 @@ import com.campusoverflow.shared.security.Role;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,13 +40,15 @@ class CourseServiceAssignRoleGateTest {
     private CourseRepository courses;
     private CourseService service;
     private Course course;
+    private final List<String> audits = new ArrayList<>();
     private final Actor admin = new Actor(ADMIN_ID, "管理员", Role.ADMIN);
 
     @BeforeEach
     void setUp() {
         users = mock(UserRepository.class);
         courses = mock(CourseRepository.class);
-        service = new CourseService(courses, users, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new CourseService(courses, users, Clock.fixed(NOW, ZoneOffset.UTC),
+                (action, actorId, targetType, targetId, detail) -> audits.add(action));
 
         course = Course.reconstitute(COURSE_ID, "CS2001", "数据结构", "2026-秋", CREATOR_ID, NOW);
         when(courses.findById(COURSE_ID)).thenReturn(Optional.of(course));
@@ -117,6 +121,7 @@ class CourseServiceAssignRoleGateTest {
         assertThat(courses.findMember(COURSE_ID, TARGET_ID).orElseThrow().role()).isEqualTo(CourseRole.TEACHER);
         assertThat(courses.findMember(COURSE_ID, CREATOR_ID).orElseThrow().role()).isEqualTo(CourseRole.TA);
         verify(courses).updateTeacher(COURSE_ID, TARGET_ID);
+        assertThat(audits).contains("COURSE_TEACHER_TRANSFERRED");
     }
 
     @Test

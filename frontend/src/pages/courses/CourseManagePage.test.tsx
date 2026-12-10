@@ -198,6 +198,22 @@ describe('CourseManagePage 权限与只读（教师页交互修复）', () => {
     expect(within(otherRow).getByRole('combobox')).not.toBeDisabled();
   });
 
+  it('全局学生不能任命为助教/教师：控件禁用并提前说明', async () => {
+    const studentRows = [
+      { userId: 1, displayName: '小明', role: 'STUDENT' as const, globalRole: 'STUDENT' as const },
+      { userId: 2, displayName: '李老师', role: 'TEACHER' as const, globalRole: 'TEACHER' as const },
+    ];
+    vi.mocked(api.courseMembers).mockResolvedValue(studentRows);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    expect(within(row).getByRole('combobox')).toBeDisabled();
+    expect(within(row).getByRole('button', { name: '任命' })).toBeDisabled();
+    expect(within(row).getByText(/全局学生不能任命/)).toBeInTheDocument();
+  });
+
   it('操作失败只在顶部提示，成员表仍然可见（不被隐藏）', async () => {
     vi.mocked(api.courseMembers).mockResolvedValue(rows);
     const { ApiError } = await import('../../api');

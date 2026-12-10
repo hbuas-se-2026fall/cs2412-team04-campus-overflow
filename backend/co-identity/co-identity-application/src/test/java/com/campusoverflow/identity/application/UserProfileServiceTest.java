@@ -33,7 +33,8 @@ class UserProfileServiceTest {
 
     private final FakeUsers users = new FakeUsers();
     private final CourseService courseService = new CourseService(new EmptyCourses(), users,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            (action, actorId, targetType, targetId, detail) -> { });
     private final UserProfileService service = new UserProfileService(users, courseService);
 
     private long studentId;
