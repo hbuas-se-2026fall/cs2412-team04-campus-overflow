@@ -3,10 +3,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseManagePage } from './CourseManagePage';
 import { api } from '../../api';
+import type { CourseMember } from '../../types';
+
+const auth = vi.hoisted(() => ({
+  me: { id: 2, role: 'TEACHER' } as { id: number; role: string },
+}));
 
 vi.mock('../../auth-context', () => ({
-  // develop 的课程页已按角色控制「移出课程」入口，这里以教师身份渲染
-  useAuth: () => ({ me: { id: 2, role: 'TEACHER' } }),
+  useAuth: () => ({ me: auth.me }),
 }));
 
 vi.mock('../../api', () => {
@@ -29,9 +33,10 @@ vi.mock('../../api', () => {
   };
 });
 
-const members = [
-  { userId: 1, displayName: '小明', role: 'STUDENT' as const },
-  { userId: 2, displayName: '李助教', role: 'TA' as const },
+const members: CourseMember[] = [
+  { userId: 1, displayName: '小明', role: 'STUDENT' },
+  { userId: 2, displayName: '李老师', role: 'TEACHER' },
+  { userId: 3, displayName: '李助教', role: 'TA' },
 ];
 
 function renderAt(courseId: string) {
@@ -47,6 +52,7 @@ function renderAt(courseId: string) {
 describe('CourseManagePage 成员与任命', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.me = { id: 2, role: 'TEACHER' };
   });
 
   it('加载并展示成员列表与当前角色', async () => {
@@ -56,9 +62,8 @@ describe('CourseManagePage 成员与任命', () => {
 
     expect(await screen.findByText('小明')).toBeInTheDocument();
     expect(screen.getByText('李助教')).toBeInTheDocument();
+    expect(screen.getByText('李老师')).toBeInTheDocument();
     expect(api.courseMembers).toHaveBeenCalledWith(1);
-    // 角色以中文展示（后端枚举是 STUDENT/TA/TEACHER）
-    // 行内既有「当前角色」单元格，也有下拉里的同名选项，用 getAllByText 断言存在即可
     const taRow = screen.getByText('李助教').closest('tr') as HTMLElement;
     expect(within(taRow).getAllByText('助教').length).toBeGreaterThan(0);
   });
@@ -80,10 +85,56 @@ describe('CourseManagePage 成员与任命', () => {
     expect(within(updated).getAllByText('助教').length).toBeGreaterThan(0);
   });
 
-  it('任命失败时展示后端业务码对应的中文提示', async () => {
+  it('操作失败时显示错误但保留成员表，不退化成加载失败', async () => {
     vi.mocked(api.courseMembers).mockResolvedValue(members);
     const { ApiError } = await import('../../api');
-    vi.mocked(api.assignCourseRole).mockRejectedValue(new ApiError(403, 'ID-1014', 'forbidden'));
+    vi.mocked(api.assignCourseRole).mockRejectedValue(new ApiError(403, 'ID-3003', 'forbidden'));
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    const row = screen.getByText('小明').closest('tr') as HTMLElement;
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TA' } });
+    fireEvent.click(within(row).getByRole('button', { name: '任命' }));
+
+    expect(await screen.findByText(/只有课程教师或管理员可以调整成员角色/)).toBeInTheDocument();
+    expect(screen.getByText('小明')).toBeInTheDocument();
+    expect(screen.queryByText(/加载失败/)).not.toBeInTheDocument();
+  });
+
+  it('当前课程教师自己的行禁止降级（没有下拉和任命按钮）', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(members);
+
+    renderAt('1');
+    await screen.findByText('李老师');
+
+    const row = screen.getByText('李老师').closest('tr') as HTMLElement;
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: '任命' })).not.toBeInTheDocument();
+    expect(within(row).getByText(/当前教师不可在此降级/)).toBeInTheDocument();
+  });
+
+  it('课程 TA 访问管理页只读：隐藏任命入口', async () => {
+    auth.me = { id: 3, role: 'TA' };
+    vi.mocked(api.courseMembers).mockResolvedValue(members);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    expect(screen.getByText(/只读：只有课程教师或管理员/)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '任命' })).not.toBeInTheDocument();
+  });
+
+  it('管理员可把成员设为课程教师并触发转交确认', async () => {
+    auth.me = { id: 99, role: 'ADMIN' };
+    const adminMembers: CourseMember[] = [
+      { userId: 1, displayName: '小明', role: 'STUDENT' },
+      { userId: 9, displayName: '王老师', role: 'TEACHER' },
+    ];
+    vi.mocked(api.courseMembers).mockResolvedValue(adminMembers);
+    vi.mocked(api.assignCourseRole).mockResolvedValue(undefined);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     renderAt('1');
     await screen.findByText('小明');
@@ -92,7 +143,9 @@ describe('CourseManagePage 成员与任命', () => {
     fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'TEACHER' } });
     fireEvent.click(within(row).getByRole('button', { name: '任命' }));
 
-    expect(await screen.findByText(/ID-1014|失败/)).toBeInTheDocument();
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('设为课程教师'));
+    await waitFor(() => expect(api.assignCourseRole).toHaveBeenCalledWith(1, 1, 'TEACHER'));
+    expect(await screen.findByText(/已将 小明 设为课程教师/)).toBeInTheDocument();
   });
 
   it('没有成员时给出空态说明', async () => {
@@ -112,13 +165,15 @@ describe('CourseManagePage 成员与任命', () => {
 });
 
 describe('CourseManagePage 移除成员（#279 入口）', () => {
-  const teacherMembers = [
-    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
-    { userId: 9, displayName: '王老师', role: 'TEACHER' as const },
+  const teacherMembers: CourseMember[] = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' },
+    { userId: 2, displayName: '李老师', role: 'TEACHER' },
+    { userId: 9, displayName: '王老师', role: 'TEACHER' },
   ];
 
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.me = { id: 2, role: 'TEACHER' };
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
@@ -146,7 +201,7 @@ describe('CourseManagePage 移除成员（#279 入口）', () => {
     expect(within(row).queryByRole('button', { name: '移除' })).not.toBeInTheDocument();
   });
 
-  it('移除失败（403/409）时展示后端中文错误，不静默吞掉', async () => {
+  it('移除失败时展示操作错误且保留成员表', async () => {
     vi.mocked(api.courseMembers).mockResolvedValue(teacherMembers);
     const { ApiError } = await import('../../api');
     vi.mocked(api.removeCourseMember).mockRejectedValue(new ApiError(409, 'ID-1015', 'conflict'));
@@ -157,6 +212,7 @@ describe('CourseManagePage 移除成员（#279 入口）', () => {
     const row = screen.getByText('小明').closest('tr') as HTMLElement;
     fireEvent.click(within(row).getByRole('button', { name: '移除' }));
 
-    expect(await screen.findByText(/ID-1015|失败|冲突/)).toBeInTheDocument();
+    expect(await screen.findByText(/操作失败/)).toBeInTheDocument();
+    expect(screen.getByText('小明')).toBeInTheDocument();
   });
 });

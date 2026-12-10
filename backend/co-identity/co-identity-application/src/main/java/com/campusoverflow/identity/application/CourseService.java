@@ -54,16 +54,17 @@ public class CourseService {
         courses.saveMember(CourseMember.student(courseId, actor.userId(), clock.instant()));
     }
 
-    /** 课程教师或管理员调整成员角色（例如任命助教）。创建人还须当前仍是全局 TEACHER——
-     * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。
-     * 课程角色语义（审计第 2 条闭环，2026-11-29）：课程管理角色（TA/TEACHER）仅对全局
-     * TA/TEACHER 生效——给全局 STUDENT 授予管理角色直接拒绝（ID-1014）；ADMIN 可降级/
-     * 改派课程教师（adminChangeRole 通道），使「撤销旧教师 + 任命新教师」成为完整闭环。 */
+    /** 课程教师或管理员调整成员角色（例如任命助教）。课程教师本人不能降级（ID-1013）；
+     * 管理员可通过把另一名成员任命为 TEACHER 完成改派：系统会提升新教师、把原教师降为
+     * TA/STUDENT，并同步 id_course.teacher_id（Q-73 完整改派，2026-12-10）。课程不能无主，
+     * 因此管理员不能直接降级当前教师；非管理员也不能改派课程教师。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
         Course course = loadCourse(courseId);
-        if (!actor.isAdmin()
-                && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
+        CourseMember actorMember = actor.isAdmin()
+                ? null
+                : courses.findMember(courseId, actor.userId()).orElse(null);
+        if (!actor.isAdmin() && !isCourseTeacher(actor, course, actorMember)) {
             throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以调整成员角色");
         }
         CourseMember member = courses.findMember(courseId, userId)
@@ -76,12 +77,67 @@ public class CourseService {
                         "目标用户全局角色为 STUDENT，不能授予课程管理角色（先提升其全局角色）");
             }
         }
+
+        boolean currentTeacher = course.teacherId() == userId;
+        if (role == CourseRole.TEACHER) {
+            if (!actor.isAdmin() && !currentTeacher) {
+                // 课程教师不能自己改派；改派必须由管理员完成，避免绕过所有权转移
+                throw new ForbiddenException("ID-3003", "只有管理员可以改派课程教师");
+            }
+            if (actor.isAdmin() && !currentTeacher) {
+                transferTeacher(course, member);
+                return;
+            }
+            // 已是当前教师：重复任命按幂等处理
+            if (actor.isAdmin()) {
+                member.adminChangeRole(CourseRole.TEACHER);
+            } else {
+                member.changeRole(CourseRole.TEACHER);
+            }
+            courses.saveMember(member);
+            return;
+        }
+
+        if (actor.isAdmin() && currentTeacher) {
+            throw new BusinessRuleException("ID-1015",
+                    "当前课程教师不能直接降级；请先把另一名成员任命为课程教师，系统会自动转交");
+        }
         if (actor.isAdmin() && member.role() == CourseRole.TEACHER) {
             member.adminChangeRole(role);
         } else {
             member.changeRole(role);
         }
         courses.saveMember(member);
+    }
+
+    /**
+     * 管理员改派：先降级原教师（全局 TA/TEACHER 保留 TA，其他转 STUDENT），再提升新教师，
+     * 最后同步课程 teacher_id。旧教师降级后即可通过 removeMember 移除。
+     */
+    private void transferTeacher(Course course, CourseMember newTeacher) {
+        long oldTeacherId = course.teacherId();
+        courses.findMember(course.id(), oldTeacherId).ifPresent(oldMember -> {
+            if (oldMember.role() == CourseRole.TEACHER && oldMember.userId() != newTeacher.userId()) {
+                User oldUser = users.findById(oldTeacherId).orElse(null);
+                CourseRole demoted = oldUser != null
+                        && (oldUser.role() == Role.TEACHER || oldUser.role() == Role.TA)
+                        ? CourseRole.TA : CourseRole.STUDENT;
+                oldMember.adminChangeRole(demoted);
+                courses.saveMember(oldMember);
+            }
+        });
+        newTeacher.adminChangeRole(CourseRole.TEACHER);
+        courses.saveMember(newTeacher);
+        course.transferTeacher(newTeacher.userId());
+        courses.updateTeacher(course.id(), newTeacher.userId());
+    }
+
+    /** 课程教师=课程拥有者 + 课程成员行 TEACHER；全局 TA 被改派为课程教师后同样可管理。 */
+    private static boolean isCourseTeacher(Actor actor, Course course, CourseMember actorMember) {
+        return actorMember != null
+                && actorMember.role() == CourseRole.TEACHER
+                && course.teacherId() == actor.userId()
+                && (actor.role() == Role.TEACHER || actor.role() == Role.TA);
     }
 
     /** 退出课程（本人）或移除成员（课程教师/管理员，Q-73 课程成员生命周期闭环，2026-11-29）。
@@ -92,9 +148,11 @@ public class CourseService {
         Course course = loadCourse(courseId);
         CourseMember member = courses.findMember(courseId, userId)
                 .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
+        CourseMember actorMember = actor.isAdmin()
+                ? null
+                : courses.findMember(courseId, actor.userId()).orElse(null);
         boolean self = actor.userId() == userId;
-        if (!self && !actor.isAdmin()
-                && !(actor.role() == Role.TEACHER && course.teacherId() == actor.userId())) {
+        if (!self && !actor.isAdmin() && !isCourseTeacher(actor, course, actorMember)) {
             throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以移除成员");
         }
         if (member.role() == CourseRole.TEACHER) {

@@ -30,6 +30,8 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
   const [failed, setFailed] = useState(false);
 
   const joined = Boolean(course.myRole) || justJoined;
+  // 课程教师与管理员能进管理页；课程 TA 只读，不再展示一个点了会 403 的入口。
+  const canManage = me !== null && (me.role === 'ADMIN' || course.myRole === 'TEACHER');
 
   const join = async () => {
     if (!authenticated) {
@@ -115,9 +117,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
             加入后查看课程问题
           </button>
         )}
-        {/* 教师/助教才有成员管理入口（后端对非管理者返回 403，这里只做入口显隐） */}
-        {(course.myRole === 'TEACHER' || course.myRole === 'TA') && (
-          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理成员</button>
+        {/* 课程教师/管理员才有成员管理入口；管理员即使未加入课程也要能看到 */}
+        {canManage && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>
+            {me?.role === 'ADMIN' ? '管理课程' : '管理成员'}
+          </button>
         )}
         {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派；这里不显示退出按钮 */}
         {joined && course.myRole !== 'TEACHER' && (

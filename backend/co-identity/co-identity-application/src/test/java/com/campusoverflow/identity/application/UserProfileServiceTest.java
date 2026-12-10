@@ -107,6 +107,7 @@ class UserProfileServiceTest {
 
     private static final class EmptyCourses implements CourseRepository {
         @Override public Course save(Course course) { return course; }
+        @Override public void updateTeacher(long courseId, long teacherId) { }
         @Override public Optional<Course> findById(long id) { return Optional.empty(); }
         @Override public List<Course> findAll() { return List.of(); }
         @Override public boolean existsByCodeAndTerm(String code, String term) { return false; }
