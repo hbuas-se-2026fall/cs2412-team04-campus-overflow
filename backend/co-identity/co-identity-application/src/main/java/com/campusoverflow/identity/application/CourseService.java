@@ -118,18 +118,16 @@ public class CourseService {
         long oldTeacherId = course.teacherId();
         courses.findMember(course.id(), oldTeacherId).ifPresent(oldMember -> {
             if (oldMember.role() == CourseRole.TEACHER && oldMember.userId() != newTeacher.userId()) {
-                User oldUser = users.findById(oldTeacherId).orElse(null);
-                CourseRole demoted = oldUser != null
-                        && (oldUser.role() == Role.TEACHER || oldUser.role() == Role.TA)
-                        ? CourseRole.TA : CourseRole.STUDENT;
-                oldMember.adminChangeRole(demoted);
+                // BUG-007：原教师成员行统一降为 TA。
+                oldMember.adminChangeRole(CourseRole.TA);
                 courses.saveMember(oldMember);
             }
         });
         newTeacher.adminChangeRole(CourseRole.TEACHER);
         courses.saveMember(newTeacher);
         course.transferTeacher(newTeacher.userId());
-        courses.updateTeacher(course.id(), newTeacher.userId());
+        // BUG-007：通过放开 save 对 teacherId 的更新落库，而不是专用 updateTeacher。
+        courses.save(course);
     }
 
     /** 课程教师=课程拥有者 + 课程成员行 TEACHER；全局 TA 被改派为课程教师后同样可管理。 */

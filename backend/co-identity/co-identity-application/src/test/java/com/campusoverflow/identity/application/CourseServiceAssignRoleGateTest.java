@@ -116,7 +116,7 @@ class CourseServiceAssignRoleGateTest {
         assertThat(course.teacherId()).isEqualTo(TARGET_ID);
         assertThat(courses.findMember(COURSE_ID, TARGET_ID).orElseThrow().role()).isEqualTo(CourseRole.TEACHER);
         assertThat(courses.findMember(COURSE_ID, CREATOR_ID).orElseThrow().role()).isEqualTo(CourseRole.TA);
-        verify(courses).updateTeacher(COURSE_ID, TARGET_ID);
+        verify(courses).save(course);
     }
 
     @Test
