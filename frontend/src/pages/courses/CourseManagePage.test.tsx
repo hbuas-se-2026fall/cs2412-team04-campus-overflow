@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseManagePage } from './CourseManagePage';
 import { api } from '../../api';
 
+// 角色按用例切换：权限收敛逻辑要分别验证教师（可写但锁自己行）与助教（只读）
+const authState: { id: number; role: string } = { id: 2, role: 'TEACHER' };
 vi.mock('../../auth-context', () => ({
-  // develop 的课程页已按角色控制「移出课程」入口，这里以教师身份渲染
-  useAuth: () => ({ me: { id: 2, role: 'TEACHER' } }),
+  useAuth: () => ({ me: { id: authState.id, role: authState.role } }),
 }));
 
 vi.mock('../../api', () => {
@@ -170,6 +171,8 @@ describe('CourseManagePage 权限与只读（教师页交互修复）', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.id = 2;
+    authState.role = 'TEACHER';
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
@@ -222,5 +225,45 @@ describe('CourseManagePage 权限与只读（教师页交互修复）', () => {
     await waitFor(() => expect(api.assignCourseRole).toHaveBeenCalledWith(1, 1, 'TEACHER'));
     // 改为教师走重载路径：courseMembers 至少被调用两次（首载 + 改派后）
     await waitFor(() => expect(vi.mocked(api.courseMembers).mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe('CourseManagePage 助教只读（BUG-009）', () => {
+  const rows = [
+    { userId: 1, displayName: '小明', role: 'STUDENT' as const },
+    { userId: 2, displayName: '李老师', role: 'TEACHER' as const },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // 当前登录者是课程内的助教
+    authState.id = 9;
+    authState.role = 'TA';
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('助教看到只读说明，且所有行的下拉、任命、移除都禁用', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+
+    renderAt('1');
+    await screen.findByText('小明');
+
+    expect(screen.getByText(/只读角色/)).toBeInTheDocument();
+
+    const studentRow = screen.getByText('小明').closest('tr') as HTMLElement;
+    expect(within(studentRow).getByRole('combobox')).toBeDisabled();
+    expect(within(studentRow).getByRole('button', { name: '任命' })).toBeDisabled();
+    expect(within(studentRow).queryByRole('button', { name: '移除' })).not.toBeInTheDocument();
+
+    const teacherRow = screen.getByText('李老师').closest('tr') as HTMLElement;
+    expect(within(teacherRow).getByRole('combobox')).toBeDisabled();
+  });
+
+  it('助教即使点不动按钮，也不会发出改派请求', async () => {
+    vi.mocked(api.courseMembers).mockResolvedValue(rows);
+
+    renderAt('1');
+    await screen.findByText('小明');
+    expect(api.assignCourseRole).not.toHaveBeenCalled();
   });
 });

@@ -64,9 +64,15 @@ describe('CourseCard 管理入口显隐', () => {
     expect(screen.getByRole('button', { name: '管理课程' })).toBeInTheDocument();
   });
 
-  it('课程内助教也看到入口', () => {
+  it('课程内助教不显示入口（助教在管理页只读，避免「能进不能操作」）', () => {
     renderCard('TA');
-    expect(screen.getByRole('button', { name: '管理课程' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '管理课程' })).not.toBeInTheDocument();
+  });
+
+  it('全局助教身份也不显示入口', () => {
+    authState.role = 'TA';
+    renderCard(null);
+    expect(screen.queryByRole('button', { name: '管理课程' })).not.toBeInTheDocument();
   });
 
   it('全局管理员即使未加入课程（myRole 为空）也能看到入口', () => {
