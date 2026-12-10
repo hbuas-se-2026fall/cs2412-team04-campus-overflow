@@ -2,17 +2,32 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
+import { AUDIT_ACTIONS } from '../lib/auditActions';
 import { PAGE_SIZE, safePage } from '../lib/paging';
 import type { AuditEntry, Page } from '../types';
 import { AuditTable } from './AuditTable';
 
+type AuditFilters = { action?: string; actor?: string; from?: string; to?: string };
+
+/** datetime-local 的值按本地时区理解，提交给后端前转成 ISO Instant。 */
+function toIso(value: string): string | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 /**
- * 审计查看模块 2：完整审计页。
- * 页码同步到 URL（?page=N），刷新/分享链接可复现；提供上一页/下一页、空态、错误重试与返回入口。
+ * 审计查看模块 2/3：完整审计页。
+ * 页码与 action/actor/时间筛选同步到 URL；刷新/分享链接可复现。
  */
 export function AdminAuditPage() {
   const [params, setParams] = useSearchParams();
   const page = safePage(params.get('page'));
+  const action = params.get('action') ?? '';
+  const actor = params.get('actor') ?? '';
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+
   const [data, setData] = useState<Page<AuditEntry> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,13 +35,36 @@ export function AdminAuditPage() {
   const [reloadKey, setReloadKey] = useState(0);
   // 页码跳转输入框；页码变化（上一页/下一页/URL）后同步回显
   const [jump, setJump] = useState(String(page));
+  // 筛选草稿：点「筛选」后才写入 URL，避免每敲一个字都发请求
+  const [draftAction, setDraftAction] = useState(action);
+  const [draftActor, setDraftActor] = useState(actor);
+  const [draftFrom, setDraftFrom] = useState(from);
+  const [draftTo, setDraftTo] = useState(to);
+
+  useEffect(() => {
+    setDraftAction(action);
+    setDraftActor(actor);
+    setDraftFrom(from);
+    setDraftTo(to);
+  }, [action, actor, from, to]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    api
-      .adminAudit(page, PAGE_SIZE)
+
+    const filters: AuditFilters = {};
+    if (action) filters.action = action;
+    if (actor) filters.actor = actor;
+    const fromIso = toIso(from);
+    const toIsoValue = toIso(to);
+    if (fromIso) filters.from = fromIso;
+    if (toIsoValue) filters.to = toIsoValue;
+
+    const request = Object.keys(filters).length
+      ? api.adminAudit(page, PAGE_SIZE, filters)
+      : api.adminAudit(page, PAGE_SIZE);
+    request
       .then((result) => {
         if (!active) return;
         const totalPages = Math.max(1, Math.ceil(result.total / result.size));
@@ -52,7 +90,7 @@ export function AdminAuditPage() {
     return () => {
       active = false;
     };
-  }, [page, reloadKey, params, setParams]);
+  }, [page, reloadKey, params, setParams, action, actor, from, to]);
 
   useEffect(() => {
     setJump(String(page));
@@ -66,6 +104,7 @@ export function AdminAuditPage() {
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  const hasFilters = Boolean(action || actor || from || to);
 
   const jumpTo = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,6 +122,25 @@ export function AdminAuditPage() {
     if (bounded !== page) goTo(bounded);
   };
 
+  const applyFilters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = new URLSearchParams();
+    if (draftAction) next.set('action', draftAction);
+    if (draftActor.trim()) next.set('actor', draftActor.trim());
+    if (draftFrom) next.set('from', draftFrom);
+    if (draftTo) next.set('to', draftTo);
+    // 换筛选条件后回到第一页
+    setParams(next);
+  };
+
+  const resetFilters = () => {
+    setDraftAction('');
+    setDraftActor('');
+    setDraftFrom('');
+    setDraftTo('');
+    setParams(new URLSearchParams());
+  };
+
   return (
     <div className="admin-page">
       <div className="page-head">
@@ -97,7 +155,58 @@ export function AdminAuditPage() {
         </button>
       </div>
 
-      <p className="muted">只读查看全部审计记录，按时间倒序；每页 {PAGE_SIZE} 条。</p>
+      <p className="muted">
+        只读查看全部审计记录，支持动作、操作人、时间筛选，按时间倒序；每页 {PAGE_SIZE} 条。
+      </p>
+
+      <form className="audit-filters" onSubmit={applyFilters}>
+        <label>
+          动作
+          <select
+            aria-label="动作筛选"
+            value={draftAction}
+            onChange={(event) => setDraftAction(event.target.value)}
+          >
+            <option value="">全部动作</option>
+            {AUDIT_ACTIONS.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          操作人
+          <input
+            aria-label="操作人筛选"
+            value={draftActor}
+            onChange={(event) => setDraftActor(event.target.value)}
+            placeholder="昵称或学号"
+          />
+        </label>
+        <label>
+          从
+          <input
+            aria-label="开始时间"
+            type="datetime-local"
+            value={draftFrom}
+            onChange={(event) => setDraftFrom(event.target.value)}
+          />
+        </label>
+        <label>
+          到
+          <input
+            aria-label="结束时间"
+            type="datetime-local"
+            value={draftTo}
+            onChange={(event) => setDraftTo(event.target.value)}
+          />
+        </label>
+        <button type="submit">筛选</button>
+        <button type="button" onClick={resetFilters}>
+          重置
+        </button>
+      </form>
 
       {error && (
         <div>
@@ -110,7 +219,7 @@ export function AdminAuditPage() {
 
       {!error && !loading && data && data.items.length === 0 && (
         <div className="empty">
-          <p className="muted">暂无审计记录。</p>
+          <p className="muted">{hasFilters ? '没有符合条件的审计记录。' : '暂无审计记录。'}</p>
         </div>
       )}
 
