@@ -51,6 +51,10 @@ services:
       # HTTP 部署必须 false：Secure Cookie 在 http:// 下浏览器不会回传，登录后会立刻丢会话。
       # 只有 Nginx 启用 TLS、全程 https:// 访问时才设为 true（见 README「生产部署」）。
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      CO_AI_ENABLED: "${CO_AI_ENABLED:-false}"
+      CO_AI_BASE_URL: "${CO_AI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}"
+      CO_AI_MODEL: "${CO_AI_MODEL:-glm-4-flash}"
+      CO_AI_API_KEY: "${CO_AI_API_KEY:-}"
       TZ: UTC
     depends_on:
       mysql: { condition: service_healthy }
