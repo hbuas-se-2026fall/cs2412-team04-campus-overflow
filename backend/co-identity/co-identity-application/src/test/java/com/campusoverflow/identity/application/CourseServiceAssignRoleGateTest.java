@@ -137,9 +137,11 @@ class CourseServiceAssignRoleGateTest {
         when(users.findById(0L)).thenReturn(Optional.of(user(0L, Role.TEACHER)));
 
         assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, CREATOR_ID))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("ID-1017");
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1017"));
         assertThatThrownBy(() -> service.transferTeacher(admin, COURSE_ID, 0L))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("ID-1016");
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
         assertThat(oldRow.role()).isEqualTo(CourseRole.TEACHER);
     }
 

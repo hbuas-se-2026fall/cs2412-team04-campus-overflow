@@ -45,11 +45,14 @@ class CourseTest {
     void transferTeacherRejectsInvalidIds() {
         Course c = Course.reconstitute(1L, "DS-101", "数据结构", "2026-秋", 5L, NOW);
         assertThatThrownBy(() -> c.transferTeacher(0L))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("ID-1016");
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
         assertThatThrownBy(() -> c.transferTeacher(-1L))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("ID-1016");
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
         assertThatThrownBy(() -> c.transferTeacher(5L))
-                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("ID-1017");
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1017"));
         assertThat(c.teacherId()).isEqualTo(5L);
     }
 
