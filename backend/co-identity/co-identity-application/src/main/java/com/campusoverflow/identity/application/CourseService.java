@@ -8,6 +8,7 @@ import com.campusoverflow.identity.domain.User;
 import com.campusoverflow.identity.domain.UserRepository;
 import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ConflictException;
+import com.campusoverflow.shared.audit.AuditTrail;
 import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.NotFoundException;
 import com.campusoverflow.shared.security.Actor;
@@ -27,11 +28,13 @@ public class CourseService {
     private final CourseRepository courses;
     private final UserRepository users;
     private final Clock clock;
+    private final AuditTrail audit;
 
-    public CourseService(CourseRepository courses, UserRepository users, Clock clock) {
+    public CourseService(CourseRepository courses, UserRepository users, Clock clock, AuditTrail audit) {
         this.courses = courses;
         this.users = users;
         this.clock = clock;
+        this.audit = audit;
     }
 
     @Transactional
@@ -85,7 +88,7 @@ public class CourseService {
                 throw new ForbiddenException("ID-3003", "只有管理员可以改派课程教师");
             }
             if (actor.isAdmin() && !currentTeacher) {
-                transferTeacher(course, member);
+                transferTeacher(actor, course, member);
                 return;
             }
             // 已是当前教师：重复任命按幂等处理
@@ -95,6 +98,8 @@ public class CourseService {
                 member.changeRole(CourseRole.TEACHER);
             }
             courses.saveMember(member);
+            audit.record("COURSE_ROLE_ASSIGNED", actor.userId(), "COURSE", String.valueOf(courseId),
+                    "user " + userId + " -> " + role);
             return;
         }
 
@@ -108,13 +113,15 @@ public class CourseService {
             member.changeRole(role);
         }
         courses.saveMember(member);
+        audit.record("COURSE_ROLE_ASSIGNED", actor.userId(), "COURSE", String.valueOf(courseId),
+                "user " + userId + " -> " + role);
     }
 
     /**
      * 管理员改派：先降级原教师（全局 TA/TEACHER 保留 TA，其他转 STUDENT），再提升新教师，
      * 最后同步课程 teacher_id。旧教师降级后即可通过 removeMember 移除。
      */
-    private void transferTeacher(Course course, CourseMember newTeacher) {
+    private void transferTeacher(Actor actor, Course course, CourseMember newTeacher) {
         long oldTeacherId = course.teacherId();
         courses.findMember(course.id(), oldTeacherId).ifPresent(oldMember -> {
             if (oldMember.role() == CourseRole.TEACHER && oldMember.userId() != newTeacher.userId()) {
@@ -130,6 +137,8 @@ public class CourseService {
         courses.saveMember(newTeacher);
         course.transferTeacher(newTeacher.userId());
         courses.updateTeacher(course.id(), newTeacher.userId());
+        audit.record("COURSE_TEACHER_TRANSFERRED", actor.userId(), "COURSE", String.valueOf(course.id()),
+                "teacher " + oldTeacherId + " -> " + newTeacher.userId());
     }
 
     /** 课程教师=课程拥有者 + 课程成员行 TEACHER；全局 TA 被改派为课程教师后同样可管理。 */
@@ -161,6 +170,8 @@ public class CourseService {
                     : "课程教师不能被移除（先由管理员改派教师）");
         }
         courses.deleteMember(courseId, userId);
+        audit.record("COURSE_MEMBER_REMOVED", actor.userId(), "COURSE", String.valueOf(courseId),
+                "user " + userId);
     }
 
     @Transactional(readOnly = true)
@@ -187,8 +198,12 @@ public class CourseService {
         Map<Long, User> byId = users.findAllById(members.stream().map(CourseMember::userId).toList()).stream()
                 .collect(Collectors.toMap(User::id, Function.identity()));
         return members.stream()
-                .map(m -> new CourseMemberView(m.userId(),
-                        byId.containsKey(m.userId()) ? byId.get(m.userId()).displayName() : "未知用户", m.role()))
+                .map(m -> {
+                    User user = byId.get(m.userId());
+                    return new CourseMemberView(m.userId(),
+                            user != null ? user.displayName() : "未知用户", m.role(),
+                            user != null ? user.role() : null);
+                })
                 .toList();
     }
 
