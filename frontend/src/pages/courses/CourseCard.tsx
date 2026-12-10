@@ -95,7 +95,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
 
       <p className="muted course-meta">
         {course.term} · 授课教师 {course.teacherName}
-        {course.myRole ? ` · 我的角色：${ROLE_LABEL[course.myRole] ?? course.myRole}` : ''}
+        {course.myRole
+          ? ` · 我的角色：${ROLE_LABEL[course.myRole] ?? course.myRole}${
+              me && me.role !== course.myRole ? `（全局 ${me.role}）` : ''
+            }`
+          : ''}
       </p>
 
       {message && <p className={failed ? 'error' : 'ok'}>{message}</p>}

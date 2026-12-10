@@ -18,6 +18,8 @@ import com.campusoverflow.shared.security.Role;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +37,7 @@ class CourseServiceLifecycleTest {
     private CourseRepository courses;
     private com.campusoverflow.identity.domain.UserRepository users;
     private CourseService service;
+    private final List<String> audits = new ArrayList<>();
     private final Actor admin = new Actor(ADMIN_ID, "管理员", Role.ADMIN);
     private final Actor student = new Actor(STUDENT_ID, "小刚", Role.STUDENT);
     private Course course;
@@ -44,7 +47,8 @@ class CourseServiceLifecycleTest {
         courses = mock(CourseRepository.class);
         users = mock(com.campusoverflow.identity.domain.UserRepository.class);
         service = new CourseService(courses, users,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                (action, actorId, targetType, targetId, detail) -> audits.add(action));
         course = com.campusoverflow.identity.domain.Course.reconstitute(COURSE_ID, "CS2001", "数据结构",
                 "2026-秋", CREATOR_ID, NOW);
         when(courses.findById(COURSE_ID)).thenReturn(Optional.of(course));
@@ -63,6 +67,7 @@ class CourseServiceLifecycleTest {
         service.removeMember(student, COURSE_ID, STUDENT_ID);
 
         verify(courses).deleteMember(COURSE_ID, STUDENT_ID);
+        assertThat(audits).contains("COURSE_MEMBER_REMOVED");
     }
 
     @Test

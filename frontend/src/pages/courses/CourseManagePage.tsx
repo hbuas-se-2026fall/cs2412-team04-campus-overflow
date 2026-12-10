@@ -49,6 +49,9 @@ export function CourseManagePage() {
     if (member.role === 'TEACHER') {
       return isAdmin ? '请任命其他成员为新教师，不能直接降级当前教师' : '不能修改自己的课程角色';
     }
+    if (member.globalRole === 'STUDENT') {
+      return '全局学生不能任命为助教/教师，请先提升全局角色';
+    }
     return '';
   };
 
@@ -165,7 +168,7 @@ export function CourseManagePage() {
                 member={m}
                 saving={savingId === m.userId}
                 removing={removingId === m.userId}
-                canAssign={canWrite && m.role !== 'TEACHER'}
+                canAssign={canWrite && m.role !== 'TEACHER' && m.globalRole !== 'STUDENT'}
                 canRemove={canWrite && m.role !== 'TEACHER'}
                 allowTeacherRole={isAdmin}
                 lockedReason={lockedReason(m)}
@@ -225,7 +228,14 @@ function MemberRow({
             aria-label={`${member.displayName} 的课程角色`}
           >
             {ROLES.map((r) => (
-              <option key={r.value} value={r.value} disabled={r.value === 'TEACHER' && !allowTeacherRole}>
+              <option
+                key={r.value}
+                value={r.value}
+                disabled={
+                  (r.value === 'TEACHER' && !allowTeacherRole) ||
+                  (member.globalRole === 'STUDENT' && r.value !== 'STUDENT')
+                }
+              >
                 {r.label}
               </option>
             ))}

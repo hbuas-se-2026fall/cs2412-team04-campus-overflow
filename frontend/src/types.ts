@@ -13,11 +13,13 @@ export interface Course {
 
 export type CourseRole = 'STUDENT' | 'TA' | 'TEACHER';
 
-/** 课程成员（后端 CourseMemberView）：userId + 昵称 + 课程内角色 */
+/** 课程成员（后端 CourseMemberView）：userId + 昵称 + 课程内角色 + 全局角色 */
 export interface CourseMember {
   userId: number;
   displayName: string;
   role: CourseRole;
+  /** 全局角色用于前端提前判断能否任命为课程 TA/TEACHER；旧接口可能缺省 */
+  globalRole?: Role;
 }
 
 export interface Author {
