@@ -245,6 +245,7 @@ describe('CourseManagePage 权限与只读（教师页交互修复）', () => {
     fireEvent.click(within(row).getByRole('button', { name: '任命' }));
 
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('设为课程教师'));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('自动转为助教'));
     await waitFor(() => expect(api.assignCourseRole).toHaveBeenCalledWith(1, 1, 'TEACHER'));
     await waitFor(() => expect(vi.mocked(api.courseMembers).mock.calls.length).toBeGreaterThanOrEqual(2));
   });

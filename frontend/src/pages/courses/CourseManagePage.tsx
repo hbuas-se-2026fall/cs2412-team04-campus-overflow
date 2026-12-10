@@ -78,7 +78,7 @@ export function CourseManagePage() {
     if (role === 'TEACHER') {
       const currentTeacher = members?.find((m) => m.role === 'TEACHER' && m.userId !== member.userId);
       const transferNote = currentTeacher
-        ? `原教师 ${currentTeacher.displayName} 会自动转为助教（全局学生则转为学生）。`
+        ? `原教师 ${currentTeacher.displayName} 会自动转为助教。`
         : '课程教师将转交给该成员。';
       if (!confirmDestructive(`确认将 ${member.displayName} 设为课程教师？${transferNote}`)) return;
     }
@@ -181,8 +181,8 @@ export function CourseManagePage() {
       )}
 
       <p className="muted">
-        说明：管理员把成员设为课程教师时，系统会自动把原教师转为助教（全局学生则转为学生），并同步课程拥有者；
-        课程 TA 只读，不能调整成员角色。全局学生不能被任命为助教/教师，需先由管理员提升其全局角色。
+        说明：管理员把成员设为课程教师时，系统会自动把原教师转为助教，并同步课程拥有者； 课程 TA
+        只读，不能调整成员角色。全局学生不能被任命为助教/教师，需先由管理员提升其全局角色。
         改派不影响该成员已有的回答与评论。
       </p>
     </div>

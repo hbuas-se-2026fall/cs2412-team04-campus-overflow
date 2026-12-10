@@ -59,7 +59,7 @@ public class CourseService {
 
     /** 课程教师或管理员调整成员角色（例如任命助教）。课程教师本人不能降级（ID-1013）；
      * 管理员可通过把另一名成员任命为 TEACHER 完成改派：系统会提升新教师、把原教师降为
-     * TA/STUDENT，并同步 id_course.teacher_id（Q-73 完整改派，2026-12-10）。课程不能无主，
+     * TA，并同步 id_course.teacher_id（Q-73 完整改派，2026-12-10）。课程不能无主，
      * 因此管理员不能直接降级当前教师；非管理员也不能改派课程教师。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
