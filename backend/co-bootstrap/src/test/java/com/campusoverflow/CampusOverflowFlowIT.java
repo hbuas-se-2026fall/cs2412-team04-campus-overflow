@@ -284,7 +284,9 @@ class CampusOverflowFlowIT {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"itcase01\",\"password\":\"Campus2026\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH-401"))
+                .andExpect(jsonPath("$.detail").value("账号已被禁用"));
     }
 
     @Test
