@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth-context';
 import { BountyDialog } from '../components/BountyDialog';
+import { RichHtml } from '../components/RichHtml';
 import { errorKind, errorMessage } from '../errors';
 import { confirmDestructive } from '../lib/confirm';
 import type { Answer, Comment, QuestionDetail } from '../types';
@@ -131,6 +132,15 @@ export function QuestionDetailPage() {
 
   // ---- 权限全部来自后端 permissions，前端不写死角色 ----
   const { canEdit, canDelete, canAccept, canManage } = q.permissions;
+  // 回答层次排序：已采纳答案始终置顶；其余人工回答优先于 AI 参考回答，保留后端同组顺序。
+  const sortedAnswers = [...q.answers].sort((a, b) => {
+    const aAcc = q.acceptedAnswerId === a.id || a.accepted ? 1 : 0;
+    const bAcc = q.acceptedAnswerId === b.id || b.accepted ? 1 : 0;
+    if (aAcc !== bAcc) return bAcc - aAcc;
+    const aAi = a.aiGenerated ? 1 : 0;
+    const bAi = b.aiGenerated ? 1 : 0;
+    return aAi - bAi;
+  });
 
   return (
     <div className="layout">
@@ -176,7 +186,7 @@ export function QuestionDetailPage() {
             </div>
             <div className="body">
               {/* 正文由后端渲染并经 commonmark + OWASP Sanitizer 双重净化 */}
-              <div dangerouslySetInnerHTML={{ __html: q.bodyHtml }} />
+              <RichHtml html={q.bodyHtml} />
               <div className="tagrow">
                 {q.tags.map((t) => (
                   <span key={t} className="tag">
@@ -185,22 +195,28 @@ export function QuestionDetailPage() {
                 ))}
               </div>
 
-              <div className="actions">
-                {canEdit && <button onClick={() => setEditing(true)}>编辑问题</button>}
-                {canDelete && (
-                  <button
-                    className="danger"
-                    onClick={() => {
-                      if (!confirmDestructive('删除后不可恢复，确定删除这个问题吗？')) return;
-                      void act(async () => {
-                        await api.deleteQuestion(q.id);
-                        navigate('/');
-                      });
-                    }}
-                  >
-                    删除问题
-                  </button>
-                )}
+              {(canEdit || canDelete) && (
+                <div className="actions">
+                  {canEdit && <button onClick={() => setEditing(true)}>编辑问题</button>}
+                  {canDelete && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        if (!confirmDestructive('删除后不可恢复，确定删除这个问题吗？')) return;
+                        void act(async () => {
+                          await api.deleteQuestion(q.id);
+                          navigate('/');
+                        });
+                      }}
+                    >
+                      删除问题
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* 悬赏区放在操作按钮下方，避免 .actions flex 拉伸旁边的「编辑问题」按钮 */}
+              <div className="question-bounty">
                 {/* FE-06：后端 GET /questions/{id}/bounty 是公开的，user-guide 也说详情页显示悬赏，
                     因此组件对所有人渲染；"能否发起"由 canOpen(=canManage) 单独控制 */}
                 <BountyDialog
@@ -226,7 +242,7 @@ export function QuestionDetailPage() {
 
         <h2>{q.answerCount} 个回答</h2>
         {q.answers.length === 0 && <p className="muted">还没有回答。第一个回答的人往往能拿到最高票。</p>}
-        {q.answers.map((a) => (
+        {sortedAnswers.map((a) => (
           <AnswerBlock
             key={a.id}
             answer={a}
@@ -425,6 +441,7 @@ function AnswerBlock({
         )}
       </div>
       <div className="body">
+        {accepted && <div className="accepted-banner">✔ 已采纳 · 最佳答案</div>}
         {editing ? (
           <>
             <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
@@ -443,7 +460,7 @@ function AnswerBlock({
             </div>
           </>
         ) : (
-          <div dangerouslySetInnerHTML={{ __html: answer.bodyHtml }} />
+          <RichHtml html={answer.bodyHtml} />
         )}
 
         <p className="muted">
@@ -456,10 +473,14 @@ function AnswerBlock({
 
         <div className="actions">
           {canAccept && !question.acceptedAnswerId && !answer.aiGenerated && (
-            <button onClick={() => onAct(() => api.accept(question.id, answer.id))}>采纳此回答</button>
+            <button className="btn-accept" onClick={() => onAct(() => api.accept(question.id, answer.id))}>
+              采纳此回答
+            </button>
           )}
           {canManage && !answer.endorsedBy && !answer.aiGenerated && (
-            <button onClick={() => onAct(() => api.endorse(answer.id))}>教师认证</button>
+            <button className="btn-endorse" onClick={() => onAct(() => api.endorse(answer.id))}>
+              教师认证
+            </button>
           )}
           {/* 回答的编辑/删除同样由后端 canEdit 决定，前端不比较角色 */}
           {answer.canEdit && !editing && <button onClick={() => setEditing(true)}>编辑回答</button>}
