@@ -58,20 +58,13 @@ public class CourseService {
      * 被降级成 STUDENT 的原教师即使仍是创建人也不再拥有任命权（越权修复，2026-11-29）。
      * 课程角色语义（审计第 2 条闭环，2026-11-29）：课程管理角色（TA/TEACHER）仅对全局
      * TA/TEACHER 生效——给全局 STUDENT 授予管理角色直接拒绝（ID-1014）；ADMIN 可降级/
-     * 改派课程教师（adminChangeRole 通道），使「撤销旧教师 + 任命新教师」成为完整闭环。
-     *
-     * <p>BUG-007：不新增接口。ADMIN 通过本端点把全局非 STUDENT 成员设为 TEACHER 时，
-     * 同一事务内完成教师改派——更新 Course.teacherId、原教师成员行降为 TA、新教师行置为 TEACHER；
-     * 非 ADMIN 设 TEACHER 直接 403。 */
+     * 改派课程教师（adminChangeRole 通道），使「撤销旧教师 + 任命新教师」成为完整闭环。 */
     @Transactional
     public void assignRole(Actor actor, long courseId, long userId, CourseRole role) {
         Course course = loadCourse(courseId);
         if (!actor.isAdmin()
                 && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
             throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以调整成员角色");
-        }
-        if (role == CourseRole.TEACHER && !actor.isAdmin()) {
-            throw new ForbiddenException("ID-3003", "只有管理员可以设置课程教师");
         }
         CourseMember member = courses.findMember(courseId, userId)
                 .orElseThrow(() -> new NotFoundException("ID-4003", "该用户不是课程成员"));
@@ -83,28 +76,54 @@ public class CourseService {
                         "目标用户全局角色为 STUDENT，不能授予课程管理角色（先提升其全局角色）");
             }
         }
-
-        // ADMIN 任命新教师：领域校验先于成员行变更，避免事务内出现半成品状态。
-        if (actor.isAdmin() && role == CourseRole.TEACHER && course.teacherId() != userId) {
-            long oldTeacherId = course.teacherId();
-            course.transferTeacher(userId);
-            CourseMember oldTeacher = courses.findMember(courseId, oldTeacherId).orElse(null);
-            if (oldTeacher != null) {
-                oldTeacher.adminChangeRole(CourseRole.TA);
-                courses.saveMember(oldTeacher);
-            }
-            member.adminChangeRole(CourseRole.TEACHER);
-            courses.saveMember(member);
-            courses.save(course);
-            return;
-        }
-
         if (actor.isAdmin() && member.role() == CourseRole.TEACHER) {
             member.adminChangeRole(role);
         } else {
             member.changeRole(role);
         }
         courses.saveMember(member);
+    }
+
+    /**
+     * 改派课程教师（Q-73 / Bug 1）：在单个事务内原子完成
+     * 权限校验 → 新教师全局非 STUDENT 校验 → 更新 Course.teacherId → 原教师成员降级（TA）
+     * → 新教师成员升为 TEACHER（不存在则建行）。
+     *
+     * <p>权限口径与 {@link #assignRole} 一致：全局 ADMIN，或全局 TEACHER 且当前就是本课程教师。
+     * 原教师与新教师的角色变更都走 adminChangeRole 通道，避免被 ID-1013 拦截。
+     * 接口形态待魏志国拍板，本实现先固定为 PUT /api/v1/courses/{courseId}/teacher。
+     */
+    @Transactional
+    public void transferTeacher(Actor actor, long courseId, long newTeacherId) {
+        Course course = loadCourse(courseId);
+        if (!actor.isAdmin()
+                && (actor.role() != Role.TEACHER || course.teacherId() != actor.userId())) {
+            throw new ForbiddenException("ID-3003", "只有课程教师或管理员可以改派教师");
+        }
+        User target = users.findById(newTeacherId)
+                .orElseThrow(() -> new NotFoundException("ID-4001", "新教师用户不存在"));
+        if (target.role() == Role.STUDENT) {
+            throw new BusinessRuleException("ID-1014",
+                    "目标用户全局角色为 STUDENT，不能担任课程教师（先提升其全局角色）");
+        }
+        // 领域校验（非法 ID / 与原教师相同）先于任何成员行变更，避免半成品状态。
+        long oldTeacherId = course.teacherId();
+        course.transferTeacher(newTeacherId);
+
+        CourseMember oldMember = courses.findMember(courseId, oldTeacherId).orElse(null);
+        if (oldMember != null) {
+            oldMember.adminChangeRole(CourseRole.TA);
+            courses.saveMember(oldMember);
+        }
+
+        CourseMember newMember = courses.findMember(courseId, newTeacherId).orElse(null);
+        if (newMember == null) {
+            courses.saveMember(CourseMember.teacher(courseId, newTeacherId, clock.instant()));
+        } else {
+            newMember.adminChangeRole(CourseRole.TEACHER);
+            courses.saveMember(newMember);
+        }
+        courses.save(course);
     }
 
     /** 退出课程（本人）或移除成员（课程教师/管理员，Q-73 课程成员生命周期闭环，2026-11-29）。
