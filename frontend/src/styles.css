@@ -645,6 +645,28 @@ article h1 {
 .admin-actions select {
   padding: 4px 6px;
 }
+/* 只读/锁定行仍保留控件以便读屏，但必须一眼看出不可操作 */
+.admin-actions select:disabled,
+.admin-actions button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: #eef0f3;
+  color: #8a8f98;
+  border-color: #d5d9e0;
+}
+.admin-actions button.primary:disabled {
+  background: #c9cdd4;
+  border-color: #c9cdd4;
+  color: #fff;
+}
+.admin-actions button.danger:disabled {
+  background: #f3f4f6;
+  color: #9aa0a6;
+  border-color: #d5d9e0;
+}
+.admin-actions button:disabled:hover {
+  border-color: #d5d9e0;
+}
 .table-wrap {
   overflow-x: auto;
 }
