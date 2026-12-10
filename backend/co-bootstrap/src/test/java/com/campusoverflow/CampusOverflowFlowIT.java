@@ -24,6 +24,7 @@ import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
 import com.campusoverflow.shared.security.Actor;
 import com.campusoverflow.shared.security.Role;
+import com.campusoverflow.shared.util.UtcTime;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -1065,6 +1066,66 @@ class CampusOverflowFlowIT {
                         .content("{\"role\":\"TA\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ID-3003"));
+    }
+
+    /**
+     * 审计查看模块 1 回归：管理员分页读取最近审计；默认 20 条、按 id 倒序、页大小受统一分页上限保护；
+     * 学生访问 403、未登录 401。
+     */
+    @Test
+    void 管理员审计日志分页与权限回归() throws Exception {
+        String adminUsername = "AUD9001";
+        long adminId = adminUsers.createStaff(new Actor(0L, "IT 审计", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "审计管理员",
+                        "audit-admin@campus.edu.cn", "Campus2026", Role.ADMIN, "信息中心"));
+        MockHttpSession admin = login(adminUsername);
+
+        for (int i = 1; i <= 25; i++) {
+            jdbc.update("""
+                    INSERT INTO audit_log (action, actor_id, target_type, target_id, detail, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, "AUDIT_IT_MARKER", adminId, "IT", String.valueOf(i), "seed-" + i,
+                    UtcTime.toDb(Instant.now().plusSeconds(i)));
+        }
+        long latestId = jdbc.queryForObject("SELECT MAX(id) FROM audit_log", Long.class);
+
+        MvcResult firstPage = mvc.perform(get("/api/v1/admin/audit?page=1&size=20").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").isNumber())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.items[0].actorName").value("审计管理员"))
+                .andReturn();
+        JsonNode firstItems = json.readTree(firstPage.getResponse().getContentAsString()).get("items");
+        assertThat(firstItems.get(0).get("id").asLong()).isEqualTo(latestId);
+        assertThat(firstItems.get(0).get("action").asText()).isEqualTo("AUDIT_IT_MARKER");
+        for (int i = 1; i < firstItems.size(); i++) {
+            assertThat(firstItems.get(i).get("id").asLong())
+                    .isLessThan(firstItems.get(i - 1).get("id").asLong());
+        }
+
+        long firstPageLastId = firstItems.get(firstItems.size() - 1).get("id").asLong();
+        MvcResult secondPage = mvc.perform(get("/api/v1/admin/audit?page=2&size=20").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andReturn();
+        JsonNode secondItems = json.readTree(secondPage.getResponse().getContentAsString()).get("items");
+        assertThat(secondItems.size()).isGreaterThan(0);
+        assertThat(secondItems.get(0).get("id").asLong()).isLessThan(firstPageLastId);
+
+        mvc.perform(get("/api/v1/admin/audit?page=0&size=100").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(50));
+
+        register("2026901", "审计学生", "audit-student@campus.edu.cn");
+        MockHttpSession student = login("2026901");
+        mvc.perform(get("/api/v1/admin/audit").session(student))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AUTH-403"));
+        mvc.perform(get("/api/v1/admin/audit"))
+                .andExpect(status().isUnauthorized());
     }
 
     /**
