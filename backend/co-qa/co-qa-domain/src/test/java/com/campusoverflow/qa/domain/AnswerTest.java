@@ -42,7 +42,7 @@ class AnswerTest {
         assertThat(ai.aiGenerated()).isTrue();
         assertThatThrownBy(() -> ai.endorse(teacher, true))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("QA-1022");
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("QA-1022"));
     }
 
     @Test

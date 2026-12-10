@@ -244,7 +244,7 @@ class QuestionTest {
             ai.assignId(70);
             assertThatThrownBy(() -> q.accept(ai, ASKER, false))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("QA-1022");
+                    .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("QA-1022"));
         }
     }
 
