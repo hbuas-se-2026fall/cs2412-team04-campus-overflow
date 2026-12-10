@@ -9,6 +9,7 @@ import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
 import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
 import com.campusoverflow.qa.api.event.CommentPostedEvent;
 import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.reputation.api.event.BadgeAwardedEvent;
 import com.campusoverflow.reputation.api.event.BountyAwardedEvent;
 import java.time.Instant;
@@ -149,6 +150,27 @@ class NotificationProjectorTest {
 
         // 公开问题对所有人可见，非成员也能收到提及通知。
         assertThat(notifications.byRecipient(2)).hasSize(1);
+    }
+
+    @Test
+    void reportHandledNotifiesReporterIdempotently() {
+        ReportHandledEvent resolved = new ReportHandledEvent("e-report-1", NOW, 88, 1, 2, 7,
+                "红黑树插入后为什么必须旋转？", "RESOLVED", "已处理");
+        ReportHandledEvent dismissed = new ReportHandledEvent("e-report-2", NOW, 89, 2, 1, 7,
+                "红黑树插入后为什么必须旋转？", "DISMISSED", "不构成违规");
+
+        projector.on(resolved);
+        projector.on(resolved);
+        projector.on(dismissed);
+
+        List<Notification> reporter1 = notifications.byRecipient(1);
+        assertThat(reporter1).hasSize(1);
+        assertThat(reporter1.get(0).type()).isEqualTo(NotificationType.REPORT_HANDLED);
+        assertThat(reporter1.get(0).title()).contains("已处理", "红黑树");
+
+        List<Notification> reporter2 = notifications.byRecipient(2);
+        assertThat(reporter2).hasSize(1);
+        assertThat(reporter2.get(0).title()).contains("未通过审核", "红黑树");
     }
 
     @Test

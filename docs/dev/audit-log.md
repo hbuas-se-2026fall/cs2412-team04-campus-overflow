@@ -72,6 +72,9 @@ GET /api/v1/admin/audit?page=1&size=20
 | `STAFF_CREATED` | 创建教职工 |
 | `ROLE_CHANGED` | 修改全局角色 |
 | `DISABLE_USER` | 禁用账号 |
+| `REPORT_CREATED` | 提交举报 |
+| `REPORT_RESOLVED` | 处理举报 |
+| `REPORT_DISMISSED` | 驳回举报 |
 | `COURSE_ROLE_ASSIGNED` | 课程角色任命 |
 | `COURSE_TEACHER_TRANSFERRED` | 课程教师改派 |
 | `COURSE_MEMBER_REMOVED` | 移除课程成员 |

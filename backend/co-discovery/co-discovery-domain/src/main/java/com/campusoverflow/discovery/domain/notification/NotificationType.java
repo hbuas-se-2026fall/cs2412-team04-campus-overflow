@@ -6,5 +6,6 @@ public enum NotificationType {
     ANSWER_ENDORSED,
     MENTIONED,
     BOUNTY_AWARDED,
-    BADGE_AWARDED
+    BADGE_AWARDED,
+    REPORT_HANDLED
 }
