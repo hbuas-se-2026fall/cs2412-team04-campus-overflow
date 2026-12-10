@@ -1007,3 +1007,221 @@ article h1 {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* ---- UI 视觉层级与交互按钮优化（fix/ui-polish） ---- */
+button,
+a.primary {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.topbar nav a {
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--fg);
+}
+.topbar nav a:hover {
+  background: #f1f5f9;
+  color: var(--brand);
+  text-decoration: none;
+}
+.qlist li {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.qlist li:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.tag {
+  transition: background-color 0.15s ease;
+}
+button.tag:hover {
+  background: #dce9fc;
+}
+
+/* 首页分段排序栏与筛选胶囊 */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.sort-tabs {
+  display: inline-flex;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+.sort-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sort-tab:hover {
+  color: var(--fg);
+  background: #f3f4f6;
+}
+.sort-tab.active {
+  background: #eef4fd;
+  color: var(--brand);
+  font-weight: 600;
+}
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #eef4fd;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.filter-chip a,
+.filter-chip button {
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  padding: 0 2px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 侧栏「我的课程」快捷入口 */
+.aside-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.aside-section h3 {
+  margin-top: 0;
+}
+.course-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.course-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 13px;
+}
+.course-pill:hover,
+.course-pill.active {
+  border-color: var(--brand);
+  background: #f5f9ff;
+  color: var(--brand);
+  text-decoration: none;
+}
+.course-pill-code {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand);
+  background: #eef4fd;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* 详情页交互按钮层级、悬赏独立容器与评论间距 */
+.actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.question-bounty {
+  margin-top: 10px;
+}
+.votebox button {
+  min-width: 34px;
+  border-radius: 8px;
+}
+.votebox button.active {
+  background: #eaf2ff;
+  border-color: var(--brand);
+}
+.post.is-accepted {
+  border-left: 3px solid var(--accent);
+  background: #f7fef9;
+}
+.accepted-banner {
+  display: inline-block;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.btn-accept {
+  border-color: var(--accent);
+  color: #1a7f37;
+  background: #f0fdf4;
+  font-weight: 600;
+}
+.btn-accept:hover {
+  background: #dcfce7;
+  border-color: #1a7f37;
+}
+.btn-endorse {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: #f5f9ff;
+  font-weight: 600;
+}
+.btn-endorse:hover {
+  background: #e0edff;
+}
+.comment .link {
+  margin-left: 8px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+
+/* 代码块右上角一键复制按钮 */
+.code-block-pre {
+  position: relative;
+  padding-top: 28px;
+}
+.copy-code-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.copy-code-btn:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
