@@ -78,6 +78,24 @@ class AnswerAndVoteServiceTest {
     }
 
     @Test
+    @DisplayName("AI 助教回答落库：标记 aiGenerated、用系统账号身份、单题防重幂等返回同一 ID")
+    void aiAnswerIsPersistedAndDeduplicatedPerQuestion() {
+        long first = answerService.submitAiAnswer(questionId, "AI 助教自动生成的解答内容足够长。");
+        Answer stored = answers.findById(first).orElseThrow();
+        assertThat(stored.aiGenerated()).isTrue();
+        assertThat(stored.authorId()).isEqualTo(-100L);
+        List<AnswerSubmittedEvent> submitted = events.ofType(AnswerSubmittedEvent.class);
+        assertThat(submitted).hasSize(1);
+        assertThat(submitted.get(0).answerAuthorId()).isEqualTo(-100L);
+
+        // 二次提交同题：幂等返回已有 ID，不重复计数、不重复发事件。
+        long second = answerService.submitAiAnswer(questionId, "换个说法再问一次 AI。");
+        assertThat(second).isEqualTo(first);
+        assertThat(events.ofType(AnswerSubmittedEvent.class)).hasSize(1);
+        assertThat(questions.answerCountDeltas).containsEntry(questionId, 1);
+    }
+
+    @Test
     @DisplayName("采纳：只有提问者或课程管理者可以采纳，且会发布 AnswerAccepted 供声誉上下文结算")
     void onlyAskerOrCourseManagerCanAccept() {
         long answerId = answerService.submit(hong, questionId, "关键在于黑高这个不变量，仅靠变色无法调整。");

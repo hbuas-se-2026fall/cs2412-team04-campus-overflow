@@ -264,6 +264,16 @@ article h1 {
   margin: 0 6px;
   font-weight: 600;
 }
+.ai-generated {
+  color: #7c3aed;
+  background: #f3e8ff;
+  border: 1px solid #d8b4fe;
+  border-radius: 3px;
+  padding: 1px 5px;
+  margin: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
 .actions {
   display: flex;
   gap: 8px;

@@ -402,18 +402,18 @@ function AnswerBlock({
     <div className={`post ${accepted ? 'is-accepted' : ''}`} id={`answer-${answer.id}`}>
       <div className="votebox">
         <button
-          disabled={!canVote}
+          disabled={!canVote || answer.aiGenerated}
           className={answer.myVote === 1 ? 'active' : ''}
-          title={canVote ? '赞成' : '登录后可投票'}
+          title={answer.aiGenerated ? 'AI 助教回答不参与投票' : canVote ? '赞成' : '登录后可投票'}
           onClick={() => onAct(() => api.vote('ANSWER', answer.id, answer.myVote === 1 ? 0 : 1))}
         >
           ▲
         </button>
         <b>{answer.score}</b>
         <button
-          disabled={!canVote}
+          disabled={!canVote || answer.aiGenerated}
           className={answer.myVote === -1 ? 'active' : ''}
-          title={canVote ? '反对' : '登录后可投票'}
+          title={answer.aiGenerated ? 'AI 助教回答不参与投票' : canVote ? '反对' : '登录后可投票'}
           onClick={() => onAct(() => api.vote('ANSWER', answer.id, answer.myVote === -1 ? 0 : -1))}
         >
           ▼
@@ -448,16 +448,17 @@ function AnswerBlock({
 
         <p className="muted">
           {answer.author.displayName}
+          {answer.aiGenerated && <span className="ai-generated">AI 助教</span>}
           {answer.endorsedBy && (
             <span className="endorsed">教师认证 · {answer.endorsedBy.displayName}</span>
           )}· {new Date(answer.createdAt).toLocaleString('zh-CN')}
         </p>
 
         <div className="actions">
-          {canAccept && !question.acceptedAnswerId && (
+          {canAccept && !question.acceptedAnswerId && !answer.aiGenerated && (
             <button onClick={() => onAct(() => api.accept(question.id, answer.id))}>采纳此回答</button>
           )}
-          {canManage && !answer.endorsedBy && (
+          {canManage && !answer.endorsedBy && !answer.aiGenerated && (
             <button onClick={() => onAct(() => api.endorse(answer.id))}>教师认证</button>
           )}
           {/* 回答的编辑/删除同样由后端 canEdit 决定，前端不比较角色 */}

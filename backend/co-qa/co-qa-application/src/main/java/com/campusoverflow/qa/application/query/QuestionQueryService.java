@@ -205,7 +205,7 @@ public class QuestionQueryService {
                 AuthorView.of(answer.authorId(), users.get(answer.authorId())), answer.score(), accepted,
                 answer.endorsedBy() == null ? null : AuthorView.of(answer.endorsedBy(), users.get(answer.endorsedBy())),
                 myVotes.getOrDefault("ANSWER:" + answer.id(), 0), canEdit, answer.createdAt(), answer.updatedAt(),
-                answerComments.getOrDefault(answer.id(), List.of()));
+                answerComments.getOrDefault(answer.id(), List.of()), answer.aiGenerated());
     }
 
     private static CommentView toCommentView(CommentRow comment, Map<Long, UserSummary> users) {

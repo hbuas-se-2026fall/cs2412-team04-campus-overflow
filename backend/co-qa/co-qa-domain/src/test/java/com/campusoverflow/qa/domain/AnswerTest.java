@@ -36,6 +36,16 @@ class AnswerTest {
     }
 
     @Test
+    void aiGeneratedAnswerCannotBeEndorsed() {
+        Question q = QuestionTest.persistedQuestion();
+        Answer ai = Answer.submitAi(q, -100L, MarkdownBody.ofAnswer("AI 助教的自动解答内容足够长。"), QuestionTest.NOW);
+        assertThat(ai.aiGenerated()).isTrue();
+        assertThatThrownBy(() -> ai.endorse(teacher, true))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("QA-1022");
+    }
+
+    @Test
     void acceptedAnswerCannotBeDeletedByItsAuthor() {
         Question q = QuestionTest.persistedQuestion();
         Answer a = QuestionTest.persistedAnswer(q, answerer.userId(), 50);

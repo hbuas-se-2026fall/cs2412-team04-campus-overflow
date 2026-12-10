@@ -236,6 +236,16 @@ class QuestionTest {
             a.softDelete(new Actor(3, "回答者", Role.STUDENT), false, false, NOW);
             assertThatThrownBy(() -> q.accept(a, ASKER, false)).isInstanceOf(BusinessRuleException.class);
         }
+
+        @Test
+        void aiGeneratedAnswerCannotBeAccepted() {
+            Question q = persistedQuestion();
+            Answer ai = Answer.submitAi(q, -100L, MarkdownBody.ofAnswer("AI 助教的自动解答内容足够长。"), NOW);
+            ai.assignId(70);
+            assertThatThrownBy(() -> q.accept(ai, ASKER, false))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessageContaining("QA-1022");
+        }
     }
 
     @Nested
