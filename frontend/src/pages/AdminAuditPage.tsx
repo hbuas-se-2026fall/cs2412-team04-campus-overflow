@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
@@ -18,6 +18,8 @@ export function AdminAuditPage() {
   const [error, setError] = useState('');
   // 重试计数器：错误后点「重试」时即使页码没变也要重新请求
   const [reloadKey, setReloadKey] = useState(0);
+  // 页码跳转输入框；页码变化（上一页/下一页/URL）后同步回显
+  const [jump, setJump] = useState(String(page));
 
   useEffect(() => {
     let active = true;
@@ -52,6 +54,10 @@ export function AdminAuditPage() {
     };
   }, [page, reloadKey, params, setParams]);
 
+  useEffect(() => {
+    setJump(String(page));
+  }, [page]);
+
   const goTo = (next: number) => {
     const nextParams = new URLSearchParams(params);
     if (next <= 1) nextParams.delete('page');
@@ -60,6 +66,22 @@ export function AdminAuditPage() {
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+
+  const jumpTo = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!jump.trim()) {
+      setJump(String(page));
+      return;
+    }
+    const target = Number(jump);
+    if (!Number.isFinite(target)) {
+      setJump(String(page));
+      return;
+    }
+    const bounded = Math.min(Math.max(Math.floor(target), 1), totalPages);
+    setJump(String(bounded));
+    if (bounded !== page) goTo(bounded);
+  };
 
   return (
     <div className="admin-page">
@@ -107,6 +129,20 @@ export function AdminAuditPage() {
               <button disabled={page >= totalPages} onClick={() => goTo(page + 1)}>
                 下一页
               </button>
+              <form className="pager-jump" onSubmit={jumpTo} noValidate>
+                <label htmlFor="audit-jump">跳到</label>
+                <input
+                  id="audit-jump"
+                  aria-label="跳转页码"
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={jump}
+                  onChange={(event) => setJump(event.target.value)}
+                />
+                <span className="muted">页</span>
+                <button type="submit">跳转</button>
+              </form>
             </div>
           )}
         </>

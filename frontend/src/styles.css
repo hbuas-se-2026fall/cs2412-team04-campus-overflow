@@ -961,6 +961,14 @@ article h1 {
   align-items: center;
   gap: 8px;
 }
+.pager-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pager-jump input {
+  width: 72px;
+}
 .inline-label {
   display: inline-flex;
   align-items: center;

@@ -99,4 +99,18 @@ describe('AdminAuditPage 完整审计页', () => {
     await waitFor(() => expect(api.adminAudit).toHaveBeenCalledWith(2, 20));
     expect(await screen.findByText('ACTION_21')).toBeInTheDocument();
   });
+
+  it('输入页码跳转，越界时收敛到最后一页', async () => {
+    vi.mocked(api.adminAudit).mockImplementation((page = 1) => Promise.resolve(pageOf(page)));
+    renderPage();
+    await screen.findByText('ACTION_1');
+
+    const jumpInput = screen.getByLabelText('跳转页码');
+    fireEvent.change(jumpInput, { target: { value: '99' } });
+    fireEvent.submit(jumpInput.closest('form') as HTMLFormElement);
+
+    await waitFor(() => expect(api.adminAudit).toHaveBeenCalledWith(2, 20));
+    expect(await screen.findByText('ACTION_21')).toBeInTheDocument();
+    expect(screen.getAllByText(/第 2 \/ 2 页/).length).toBeGreaterThan(0);
+  });
 });
