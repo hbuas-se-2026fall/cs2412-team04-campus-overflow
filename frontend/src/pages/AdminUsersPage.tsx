@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { confirmDestructive } from '../lib/confirm';
 import { AdminOpsPanel } from './AdminOpsPanel';
@@ -125,7 +126,10 @@ export function AdminUsersPage() {
     <div className="admin-page">
       <div className="page-head">
         <h1>用户管理</h1>
-        <span className="muted">管理员操作</span>
+        <div className="actions">
+          <Link to="/admin/reports">举报审核</Link>
+          <span className="muted">管理员操作</span>
+        </div>
       </div>
 
       <div className="tabs">

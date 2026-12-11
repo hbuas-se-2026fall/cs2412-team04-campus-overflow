@@ -25,6 +25,7 @@ import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
 import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -174,6 +175,9 @@ public class ReportService {
     }
 
     private static String name(Map<Long, UserSummary> users, long userId) {
+        if (SystemAccounts.isAi(userId)) {
+            return SystemAccounts.AI_ASSISTANT_DISPLAY_NAME;
+        }
         UserSummary user = users.get(userId);
         return user == null ? "用户#" + userId : user.displayName();
     }

@@ -1027,6 +1027,60 @@ article h1 {
 .audit-filters select {
   min-width: 160px;
 }
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.38);
+}
+.modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  overflow: auto;
+  padding: 20px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+}
+.modal h2 {
+  margin: 0 0 6px;
+}
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.modal textarea,
+.modal input,
+.modal select {
+  width: 100%;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.report-target {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--brand);
+  background: #f6f8fa;
+  border-radius: 4px;
+}
+.report-detail {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
 .inline-label {
   display: inline-flex;
   align-items: center;

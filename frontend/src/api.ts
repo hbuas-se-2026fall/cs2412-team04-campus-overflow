@@ -14,6 +14,10 @@ import type {
   Page,
   QuestionDetail,
   QuestionSummary,
+  ReportReason,
+  ReportStatus,
+  ReportTargetType,
+  ReportView,
   ReputationProfile,
   Role,
   SearchResult,
@@ -191,6 +195,26 @@ export const api = {
   unreadCount: () => get<{ count: number }>('/v1/notifications/unread-count'),
   readOne: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
   readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
+
+  /** 举报问题/回答/评论；后端限制同一举报人同一内容只能有一条待处理举报。 */
+  createReport: (body: {
+    targetType: ReportTargetType;
+    targetId: number;
+    reason: ReportReason;
+    detail?: string;
+  }) => request<{ id: number }>('POST', '/v1/reports', body),
+  /** 管理员举报队列；status 省略表示全部。 */
+  adminReports: (page = 1, size = 20, status?: ReportStatus) => {
+    const search = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) search.set('status', status);
+    return get<Page<ReportView>>(`/v1/admin/reports?${search}`);
+  },
+  /** 管理员处理/驳回举报；decision 与后端 ReportController 一致。 */
+  handleReport: (reportId: number, decision: 'RESOLVE' | 'DISMISS', note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/handle`, {
+      decision,
+      note: note?.trim() || undefined,
+    }),
 
   // 管理页（T4-05）：后端列表参数是 verified，不是 status=PENDING。
   adminUsers: (page = 1, size = 20, verified = false) =>

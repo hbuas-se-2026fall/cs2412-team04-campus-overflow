@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth-context';
 import { BountyDialog } from '../components/BountyDialog';
+import { ReportButton } from '../components/ReportButton';
 import { RichHtml } from '../components/RichHtml';
 import { errorKind, errorMessage } from '../errors';
 import { confirmDestructive } from '../lib/confirm';
@@ -245,7 +246,7 @@ export function QuestionDetailPage() {
                 ))}
               </div>
 
-              {(canEdit || canDelete) && (
+              {(canEdit || canDelete || me) && (
                 <div className="actions">
                   {canEdit && <button onClick={() => setEditing(true)}>编辑问题</button>}
                   {canDelete && (
@@ -262,6 +263,7 @@ export function QuestionDetailPage() {
                       删除问题
                     </button>
                   )}
+                  {me && <ReportButton targetType="QUESTION" targetId={q.id} />}
                 </div>
               )}
 
@@ -561,6 +563,7 @@ function AnswerBlock({
               删除回答
             </button>
           )}
+          {canVote && <ReportButton targetType="ANSWER" targetId={answer.id} />}
         </div>
 
         <CommentList
@@ -655,6 +658,7 @@ function CommentList({
                 删除
               </button>
             )}
+            {canComment && <ReportButton targetType="COMMENT" targetId={c.id} />}
           </div>
           {repliesOf(c.id).map((r) => (
             <div className="comment reply" key={r.id}>
@@ -665,6 +669,7 @@ function CommentList({
                   删除
                 </button>
               )}
+              {canComment && <ReportButton targetType="COMMENT" targetId={r.id} />}
             </div>
           ))}
           {replyTo === c.id && (
