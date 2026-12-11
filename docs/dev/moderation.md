@@ -61,12 +61,29 @@ PENDING ──RESOLVE──> RESOLVED
 
 - 领域：`ReportTest` 覆盖状态机、重复处理、非管理员、说明超长、AI 系统账号可被举报。
 - 通知：`NotificationProjectorTest` 覆盖 `REPORT_HANDLED` 幂等与两种结论。
-- 集成：`CampusOverflowFlowIT#举报审核中心全链路` 覆盖举报、重复、权限、队列、处理、审计与通知。
-- 前端：`ReportButton` 2 个用例、`AdminReportsPage` 3 个用例（处理、筛选、加载失败）。
+- 集成：`CampusOverflowFlowIT#举报审核中心全链路` 覆盖举报、重复、权限、队列、AI 建议生成/反馈、内容快照变更、处理、审计与通知。
+- 前端：`ReportButton` 2 个用例、`AdminReportsPage` 4 个用例（处理、AI 建议反馈、筛选、加载失败）。
 - 本地烟测：问题/回答/评论三类目标均实测通过，通知与审计可查。
 
-## 8. 已知限制
+## 8. AI 初审建议（第 3 批 3A）
 
-- 内容隐藏/删除、举报统计、申诉、AI 风险分不在本批。
+> 分支：`feat/moderation-ai-advisor`。3A 只实现“只读建议 + 管理员反馈”，不接真实大模型。
+
+- 举报创建时保存内容快照（SHA-256 + 1000 字摘要）并发布 `ReportCreatedEvent`；
+- 管理审核台检测举报后内容是否被编辑；已修改时同时展示举报时快照与当前内容快照；
+- bootstrap 的 `ReportAiAdviceListener` 异步消费事件，当前使用 `RULE_V1` 本地规则生成建议；
+- 建议字段：建议原因、风险等级、置信度、摘要、证据、模型/prompt 版本；
+- 管理审核台 `/admin/reports` 展示 AI 建议，管理员可“采纳/推翻”记录反馈；
+- `POST /api/v1/admin/reports/{id}/ai-advice/feedback` 记录反馈，**不改变举报处理结果**；
+- AI 建议失败/超时/未生成不影响举报创建与人工处理；审计动作：
+  `AI_ADVICE_GENERATED`、`AI_ADVICE_FAILED`、`AI_ADVICE_ACCEPTED`、`AI_ADVICE_OVERRIDDEN`；
+- 历史举报迁移后标记为 `SKIPPED`，管理端显示“无 AI 建议”。
+
+3A 的本地规则只是链路占位；3B 再接真实智谱模型、AI 回答专项审查和被举报人整改建议。
+
+## 9. 已知限制
+
+- 内容隐藏/删除、举报统计、申诉不在本批。
 - 防重复依赖应用层检查；极端并发双击仍可能产生两条 PENDING，后续可加数据库部分唯一约束。
 - 已处理举报仅记录结论，不自动删除/隐藏被举报内容。
+- 3A 的 AI 建议是规则版，不具备真实语义判断能力；真实模型接入前不要把建议当作自动结论。

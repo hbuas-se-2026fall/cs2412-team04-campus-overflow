@@ -190,6 +190,27 @@ export interface Bounty {
 export type ReportTargetType = 'QUESTION' | 'ANSWER' | 'COMMENT';
 export type ReportReason = 'SPAM' | 'ABUSE' | 'OFF_TOPIC' | 'OTHER';
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
+export type AiAdviceStatus = 'PENDING' | 'READY' | 'FAILED' | 'SKIPPED';
+export type AiRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type AiAdviceFeedback = 'NONE' | 'ACCEPTED' | 'OVERRIDDEN';
+
+/** AI 建议只读视图，仅作管理员参考；不包含任何自动处理动作。 */
+export interface AiAdviceView {
+  status: AiAdviceStatus;
+  suggestedReason: ReportReason | null;
+  riskLevel: AiRiskLevel | null;
+  confidence: number | null;
+  summary: string | null;
+  evidence: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  generatedAt: string | null;
+  feedback: AiAdviceFeedback;
+  feedbackBy: number | null;
+  feedbackByName: string | null;
+  feedbackAt: string | null;
+  feedbackNote: string | null;
+}
 
 /** 管理端举报队列视图（后端 ReportView） */
 export interface ReportView {
@@ -210,6 +231,10 @@ export interface ReportView {
   handledByName: string | null;
   handledAt: string | null;
   resolution: string | null;
+  contentExcerpt?: string | null;
+  contentChanged?: boolean;
+  currentContentExcerpt?: string | null;
+  aiAdvice?: AiAdviceView | null;
 }
 
 /** 管理端对账结果：声誉账户值 vs 账本求和（后端 ReconciliationService.Mismatch） */

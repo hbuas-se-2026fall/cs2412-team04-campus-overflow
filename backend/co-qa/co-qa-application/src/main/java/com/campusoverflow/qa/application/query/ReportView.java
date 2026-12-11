@@ -10,5 +10,6 @@ public record ReportView(long id, ReportTargetType targetType, long targetId, lo
                          String questionTitle, long reporterId, String reporterName,
                          long targetAuthorId, String targetAuthorName, ReportReason reason, String detail,
                          ReportStatus status, Instant createdAt, Long handledBy, String handledByName,
-                         Instant handledAt, String resolution) {
+                         Instant handledAt, String resolution, String contentExcerpt, boolean contentChanged,
+                         String currentContentExcerpt, AiAdviceView aiAdvice) {
 }

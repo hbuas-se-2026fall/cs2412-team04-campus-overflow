@@ -1,5 +1,8 @@
 package com.campusoverflow.qa.infrastructure.persistence;
 
+import com.campusoverflow.qa.domain.AiAdvice;
+import com.campusoverflow.qa.domain.AiAdviceFeedback;
+import com.campusoverflow.qa.domain.AiAdviceStatus;
 import com.campusoverflow.qa.domain.Report;
 import com.campusoverflow.qa.domain.ReportRepository;
 import com.campusoverflow.qa.domain.ReportStatus;
@@ -26,7 +29,8 @@ public class ReportRepositoryAdapter implements ReportRepository {
         if (report.id() == null) {
             ReportJpaEntity entity = new ReportJpaEntity(report.targetType(), report.targetId(),
                     report.questionId(), report.questionTitle(), report.reporterId(), report.targetAuthorId(),
-                    report.reason(), report.detail(), report.status(), report.createdAt());
+                    report.reason(), report.detail(), report.contentHash(), report.contentExcerpt(),
+                    report.status(), report.createdAt());
             ReportJpaEntity saved = jpa.save(entity);
             report.assignId(saved.getId());
             return report;
@@ -36,6 +40,20 @@ public class ReportRepositoryAdapter implements ReportRepository {
         entity.setHandledBy(report.handledBy());
         entity.setHandledAt(report.handledAt());
         entity.setResolution(report.resolution());
+        AiAdvice advice = report.aiAdvice();
+        entity.setAiAdviceStatus(advice.status());
+        entity.setAiSuggestedReason(advice.suggestedReason());
+        entity.setAiRiskLevel(advice.riskLevel());
+        entity.setAiConfidence(advice.confidence());
+        entity.setAiSummary(advice.summary());
+        entity.setAiEvidence(advice.evidence());
+        entity.setAiModel(advice.model());
+        entity.setAiPromptVersion(advice.promptVersion());
+        entity.setAiGeneratedAt(advice.generatedAt());
+        entity.setAiFeedback(advice.feedback());
+        entity.setAiFeedbackBy(advice.feedbackBy());
+        entity.setAiFeedbackAt(advice.feedbackAt());
+        entity.setAiFeedbackNote(advice.feedbackNote());
         jpa.save(entity);
         return report;
     }
@@ -63,9 +81,17 @@ public class ReportRepositoryAdapter implements ReportRepository {
     }
 
     private static Report toDomain(ReportJpaEntity e) {
+        AiAdviceStatus adviceStatus = e.getAiAdviceStatus() == null ? AiAdviceStatus.SKIPPED : e.getAiAdviceStatus();
+        AiAdviceFeedback feedback = e.getAiFeedback() == null ? AiAdviceFeedback.NONE : e.getAiFeedback();
+        AiAdvice advice = new AiAdvice(adviceStatus, e.getAiSuggestedReason(), e.getAiRiskLevel(),
+                e.getAiConfidence(), e.getAiSummary(), e.getAiEvidence(), e.getAiModel(),
+                e.getAiPromptVersion(), e.getAiGeneratedAt(), feedback, e.getAiFeedbackBy(),
+                e.getAiFeedbackAt(), e.getAiFeedbackNote());
         return Report.reconstitute(e.getId(), e.getTargetType(), e.getTargetId(), e.getQuestionId(),
                 e.getQuestionTitle(), e.getReporterId(), e.getTargetAuthorId(), e.getReason(), e.getDetail(),
+                e.getContentHash() == null ? "" : e.getContentHash(),
+                e.getContentExcerpt() == null ? "" : e.getContentExcerpt(),
                 e.getStatus(), e.getHandledBy(), e.getHandledAt(), e.getResolution(), e.getCreatedAt(),
-                e.getVersion());
+                e.getVersion(), advice);
     }
 }

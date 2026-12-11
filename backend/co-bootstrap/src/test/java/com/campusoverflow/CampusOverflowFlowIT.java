@@ -1230,6 +1230,41 @@ class CampusOverflowFlowIT {
                 .andExpect(jsonPath("$.items[0].questionTitle").value("举报烟测问题标题足够长"))
                 .andExpect(jsonPath("$.items[0].reporterName").value("举报学生"));
 
+        // 发件箱中继异步触发规则版 AI 建议；建议只读，不改变举报状态。
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.items[0].status").value("PENDING"))
+                        .andExpect(jsonPath("$.items[0].aiAdvice.status").value("READY"))
+                        .andExpect(jsonPath("$.items[0].aiAdvice.model").value("RULE_V1"))
+                        .andExpect(jsonPath("$.items[0].aiAdvice.suggestedReason").value("SPAM")));
+
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/ai-advice/feedback")
+                        .session(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"feedback\":\"OVERRIDDEN\",\"note\":\"人工判断不是广告\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].aiAdvice.feedback").value("OVERRIDDEN"))
+                .andExpect(jsonPath("$.items[0].aiAdvice.feedbackByName").value("举报管理员"))
+                .andExpect(jsonPath("$.items[0].aiAdvice.feedbackNote").value("人工判断不是广告"));
+
+        // 举报后编辑问题：内容快照 hash 变化，审核台展示当前内容，但举报本身仍是 PENDING。
+        mvc.perform(put("/api/v1/questions/" + questionId).session(student).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"举报烟测问题标题足够长",
+                                 "body":"这是编辑后的举报烟测问题正文，内容已经发生变化。",
+                                 "tags":["举报","烟测"]}
+                                """))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].contentChanged").value(true))
+                .andExpect(jsonPath("$.items[0].currentContentExcerpt").value(
+                        org.hamcrest.Matchers.containsString("编辑后的举报烟测问题正文")));
+
         mvc.perform(post("/api/v1/admin/reports/" + reportId + "/handle").session(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"RESOLVE\",\"note\":\"已处理\"}"))

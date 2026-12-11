@@ -3,6 +3,7 @@ package com.campusoverflow.qa.interfaces;
 import com.campusoverflow.qa.application.ReportService;
 import com.campusoverflow.qa.application.command.CreateReportCommand;
 import com.campusoverflow.qa.application.query.ReportView;
+import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.ReportReason;
 import com.campusoverflow.qa.domain.ReportStatus;
 import com.campusoverflow.qa.domain.ReportTargetType;
@@ -64,6 +65,15 @@ public class ReportController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "管理员反馈 AI 建议：采纳或推翻（只记录，不改变处理结果）")
+    @PostMapping("/api/v1/admin/reports/{reportId}/ai-advice/feedback")
+    public ResponseEntity<Void> feedback(@Parameter(hidden = true) Actor actor,
+                                         @PathVariable long reportId,
+                                         @Valid @RequestBody AiAdviceFeedbackRequest req) {
+        reports.recordAiAdviceFeedback(actor, reportId, req.feedback(), req.note());
+        return ResponseEntity.noContent().build();
+    }
+
     public record CreateReportRequest(@NotNull ReportTargetType targetType,
                                       @Positive long targetId,
                                       @NotNull ReportReason reason,
@@ -72,5 +82,9 @@ public class ReportController {
 
     public record HandleReportRequest(@NotBlank String decision,
                                       @Size(max = 500) String note) {
+    }
+
+    public record AiAdviceFeedbackRequest(@NotNull AiAdviceFeedback feedback,
+                                          @Size(max = 500) String note) {
     }
 }

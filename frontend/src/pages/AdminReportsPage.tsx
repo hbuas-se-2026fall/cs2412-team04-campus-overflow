@@ -3,7 +3,14 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
 import { REPORT_REASON_LABELS } from '../lib/reportLabels';
-import type { Page, ReportStatus, ReportTargetType, ReportView } from '../types';
+import type {
+  AiAdviceFeedback,
+  AiAdviceView,
+  Page,
+  ReportStatus,
+  ReportTargetType,
+  ReportView,
+} from '../types';
 
 const PAGE_SIZE = 20;
 
@@ -18,6 +25,25 @@ const TARGET_LABELS: Record<ReportTargetType, string> = {
   ANSWER: '回答',
   COMMENT: '评论',
 };
+
+const RISK_LABELS = {
+  LOW: '低风险',
+  MEDIUM: '中风险',
+  HIGH: '高风险',
+} as const;
+
+const AI_STATUS_LABELS = {
+  PENDING: 'AI 建议生成中…',
+  FAILED: 'AI 建议暂不可用',
+  SKIPPED: '无 AI 建议',
+  READY: 'AI 建议（仅供参考）',
+} as const;
+
+const AI_FEEDBACK_LABELS = {
+  NONE: '',
+  ACCEPTED: '已采纳 AI 建议',
+  OVERRIDDEN: '已推翻 AI 建议',
+} as const;
 
 type StatusFilter = ReportStatus | '';
 
@@ -48,6 +74,8 @@ export function AdminReportsPage() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [adviceBusy, setAdviceBusy] = useState(false);
+  const [adviceError, setAdviceError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -96,6 +124,30 @@ export function AdminReportsPage() {
       setActionError(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const feedbackAdvice = async (feedback: AiAdviceFeedback) => {
+    if (!selected?.aiAdvice) return;
+    setAdviceBusy(true);
+    setAdviceError('');
+    try {
+      await api.feedbackReportAdvice(selected.id, feedback);
+      setNotice(feedback === 'ACCEPTED' ? '已采纳 AI 建议' : '已推翻 AI 建议');
+      setSelected({
+        ...selected,
+        aiAdvice: {
+          ...selected.aiAdvice,
+          feedback,
+          feedbackByName: '管理员',
+          feedbackAt: new Date().toISOString(),
+        },
+      });
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setAdviceError(errorMessage(e));
+    } finally {
+      setAdviceBusy(false);
     }
   };
 
@@ -167,6 +219,18 @@ export function AdminReportsPage() {
                       <div className="muted">
                         {TARGET_LABELS[report.targetType]} #{report.targetId}
                       </div>
+                      {report.aiAdvice && (
+                        <div className={`ai-advice-mini ai-${report.aiAdvice.status.toLowerCase()}`}>
+                          {report.aiAdvice.status === 'READY' &&
+                          report.aiAdvice.suggestedReason &&
+                          report.aiAdvice.riskLevel
+                            ? `AI：${REPORT_REASON_LABELS[report.aiAdvice.suggestedReason]} · ${
+                                RISK_LABELS[report.aiAdvice.riskLevel]
+                              }`
+                            : AI_STATUS_LABELS[report.aiAdvice.status]}
+                        </div>
+                      )}
+                      {report.contentChanged && <div className="warn">被举报内容在举报后已修改</div>}
                     </td>
                     <td>{report.reporterName}</td>
                     <td>{report.targetAuthorName}</td>
@@ -191,6 +255,7 @@ export function AdminReportsPage() {
                             setSelected(report);
                             setNote('');
                             setActionError('');
+                            setAdviceError('');
                           }}
                         >
                           处理
@@ -237,7 +302,26 @@ export function AdminReportsPage() {
               </div>
               <div>原因：{REPORT_REASON_LABELS[selected.reason]}</div>
               {selected.detail && <div>说明：{selected.detail}</div>}
+              {selected.contentChanged && <div className="warn">被举报内容在举报后发生过修改。</div>}
+              {selected.contentExcerpt && (
+                <details className="report-snapshot">
+                  <summary>举报时内容快照</summary>
+                  <pre>{selected.contentExcerpt}</pre>
+                </details>
+              )}
+              {selected.contentChanged && selected.currentContentExcerpt && (
+                <details className="report-snapshot" open>
+                  <summary>当前内容（举报后已修改）</summary>
+                  <pre>{selected.currentContentExcerpt}</pre>
+                </details>
+              )}
             </div>
+            <AiAdvicePanel
+              advice={selected.aiAdvice}
+              busy={adviceBusy}
+              error={adviceError}
+              onFeedback={(feedback) => void feedbackAdvice(feedback)}
+            />
             <label>
               处理备注（可选，最多 500 字）
               <textarea
@@ -270,5 +354,57 @@ export function AdminReportsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function AiAdvicePanel({
+  advice,
+  busy,
+  error,
+  onFeedback,
+}: {
+  advice: AiAdviceView | null | undefined;
+  busy: boolean;
+  error: string;
+  onFeedback: (feedback: AiAdviceFeedback) => void;
+}) {
+  if (!advice) return null;
+  return (
+    <section className="ai-advice-panel">
+      <div className="ai-advice-head">
+        <b>AI 建议</b>
+        <span className="muted">仅供参考，不会自动处理</span>
+      </div>
+      <p className={advice.status === 'READY' ? 'muted' : 'warn'}>{AI_STATUS_LABELS[advice.status]}</p>
+      {advice.status === 'READY' && (
+        <>
+          <div className="ai-advice-meta">
+            {advice.suggestedReason && <span>建议原因：{REPORT_REASON_LABELS[advice.suggestedReason]}</span>}
+            {advice.riskLevel && (
+              <span className={`risk risk-${advice.riskLevel.toLowerCase()}`}>
+                {RISK_LABELS[advice.riskLevel]}
+              </span>
+            )}
+            {advice.confidence != null && <span>置信度：{Math.round(advice.confidence * 100)}%</span>}
+          </div>
+          {advice.summary && <p className="ai-advice-summary">{advice.summary}</p>}
+          {advice.evidence && <pre className="ai-advice-evidence">{advice.evidence}</pre>}
+          <div className="muted ai-advice-model">
+            {advice.model || '未知模型'}
+            {advice.promptVersion ? ` · ${advice.promptVersion}` : ''}
+          </div>
+          {advice.feedback !== 'NONE' && <p className="ok">{AI_FEEDBACK_LABELS[advice.feedback]}</p>}
+          <div className="modal-actions ai-advice-actions">
+            <button type="button" onClick={() => onFeedback('OVERRIDDEN')} disabled={busy}>
+              推翻建议
+            </button>
+            <button type="button" className="primary" onClick={() => onFeedback('ACCEPTED')} disabled={busy}>
+              {busy ? '记录中…' : '采纳建议'}
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p className="error">AI 建议反馈失败：{error}</p>}
+    </section>
   );
 }
