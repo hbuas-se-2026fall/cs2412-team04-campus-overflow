@@ -1188,6 +1188,67 @@ class CampusOverflowFlowIT {
                 """, action, actorId, targetId, detail, UtcTime.toDb(at));
     }
 
+    @Test
+    void 举报审核中心全链路() throws Exception {
+        String adminUsername = "MOD9001";
+        adminUsers.createStaff(new Actor(0L, "IT 举报", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "举报管理员", "mod-admin@campus.edu.cn",
+                        "Campus2026", Role.ADMIN, "信息中心"));
+        long studentId = register("2026902", "举报学生", "mod-student@campus.edu.cn");
+        MockHttpSession admin = login(adminUsername);
+        MockHttpSession student = login("2026902");
+
+        long questionId = idOf(mvc.perform(post("/api/v1/questions").session(student).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"举报烟测问题标题足够长",
+                                 "body":"这是一段足够长的举报烟测问题正文，用于验证举报审核全链路与通知。",
+                                 "tags":["举报","烟测"]}
+                                """))
+                .andExpect(status().isCreated()).andReturn());
+
+        MvcResult created = mvc.perform(post("/api/v1/reports").session(student).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"QUESTION\",\"targetId\":" + questionId
+                                + ",\"reason\":\"SPAM\",\"detail\":\"垃圾广告\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long reportId = idOf(created);
+
+        mvc.perform(post("/api/v1/reports").session(student).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"QUESTION\",\"targetId\":" + questionId
+                                + ",\"reason\":\"SPAM\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("QA-2004"));
+
+        mvc.perform(get("/api/v1/admin/reports").session(student))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].questionTitle").value("举报烟测问题标题足够长"))
+                .andExpect(jsonPath("$.items[0].reporterName").value("举报学生"));
+
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/handle").session(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"RESOLVE\",\"note\":\"已处理\"}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/v1/admin/reports").param("status", "RESOLVED").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("RESOLVED"))
+                .andExpect(jsonPath("$.items[0].resolution").value("已处理"));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_RESOLVED' AND target_id = ?",
+                Integer.class, String.valueOf(reportId))).isPositive();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dis_notification WHERE recipient_id = ? AND type = 'REPORT_HANDLED'",
+                Integer.class, studentId)).isPositive());
+    }
+
     /**
      * 构造 BUG-007 现场：ADMIN + 原 TEACHER + 全局 TA（新教师）+ 学生 + 一门课程，
      * 由 ADMIN 通过正式接口把全局 TA 改派为课程 TEACHER。

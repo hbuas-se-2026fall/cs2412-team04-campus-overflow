@@ -13,6 +13,7 @@ import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
 import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
 import com.campusoverflow.qa.api.event.CommentPostedEvent;
 import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.reputation.api.event.BadgeAwardedEvent;
 import com.campusoverflow.reputation.api.event.BountyAwardedEvent;
 import com.campusoverflow.shared.security.Role;
@@ -118,6 +119,15 @@ public class NotificationProjector {
         notify(e.userId(), NotificationType.BADGE_AWARDED,
                 "你获得了新徽章：" + e.badgeName(),
                 "/me/reputation", e.eventId(), e.occurredAt());
+    }
+
+    @EventListener
+    @Transactional
+    public void on(ReportHandledEvent e) {
+        boolean resolved = "RESOLVED".equals(e.status());
+        String title = (resolved ? "你的举报已处理：" : "你的举报未通过审核：") + e.questionTitle();
+        notify(e.reporterId(), NotificationType.REPORT_HANDLED, title,
+                "/notifications", e.eventId(), e.occurredAt());
     }
 
     /**
