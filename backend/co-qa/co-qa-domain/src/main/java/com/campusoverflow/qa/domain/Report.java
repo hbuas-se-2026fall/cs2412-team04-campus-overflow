@@ -11,10 +11,18 @@ import java.util.Objects;
 /**
  * 举报聚合：记录举报，并由管理员把 PENDING 处理为 RESOLVED / DISMISSED。
  * 举报不直接删除内容；审核结论由管理员后续处理。
+ *
+ * <p>第三批 AI 初审建议只读：{@link AiAdvice} 异步生成，状态独立于举报状态机，
+ * 失败/超时不影响管理员处理举报。</p>
  */
 public class Report {
 
     private static final int MAX_TEXT = 500;
+    private static final int MAX_SUMMARY = 500;
+    private static final int MAX_EVIDENCE = 1000;
+    private static final int MAX_MODEL = 100;
+    private static final int MAX_PROMPT_VERSION = 50;
+    private static final int MAX_EXCERPT = 1000;
 
     private Long id;
     private final ReportTargetType targetType;
@@ -25,16 +33,20 @@ public class Report {
     private final long targetAuthorId;
     private final ReportReason reason;
     private final String detail;
+    private final String contentHash;
+    private final String contentExcerpt;
     private ReportStatus status;
     private Long handledBy;
     private Instant handledAt;
     private String resolution;
     private final Instant createdAt;
     private final long version;
+    private AiAdvice aiAdvice;
 
     private Report(Long id, ReportTargetType targetType, long targetId, long questionId, String questionTitle,
-                   long reporterId, long targetAuthorId, ReportReason reason, String detail, ReportStatus status,
-                   Long handledBy, Instant handledAt, String resolution, Instant createdAt, long version) {
+                   long reporterId, long targetAuthorId, ReportReason reason, String detail,
+                   String contentHash, String contentExcerpt, ReportStatus status, Long handledBy,
+                   Instant handledAt, String resolution, Instant createdAt, long version, AiAdvice aiAdvice) {
         this.id = id;
         this.targetType = Objects.requireNonNull(targetType);
         this.targetId = targetId;
@@ -44,17 +56,20 @@ public class Report {
         this.targetAuthorId = targetAuthorId;
         this.reason = Objects.requireNonNull(reason);
         this.detail = detail;
+        this.contentHash = Objects.requireNonNull(contentHash);
+        this.contentExcerpt = Objects.requireNonNull(contentExcerpt);
         this.status = Objects.requireNonNull(status);
         this.handledBy = handledBy;
         this.handledAt = handledAt;
         this.resolution = resolution;
         this.createdAt = Objects.requireNonNull(createdAt);
         this.version = version;
+        this.aiAdvice = Objects.requireNonNull(aiAdvice);
     }
 
     public static Report open(ReportTargetType targetType, long targetId, long questionId, String questionTitle,
                               long reporterId, long targetAuthorId, ReportReason reason, String detail,
-                              Instant now) {
+                              String contentHash, String contentExcerpt, Instant now) {
         Guard.requireNonNull(targetType, "QA-1024", "举报对象类型");
         Guard.requireNonNull(reason, "QA-1024", "举报原因");
         // targetAuthorId 可能是 AI 助教的系统负 ID（-100），不能按普通用户正 ID 校验。
@@ -62,17 +77,21 @@ public class Report {
             throw new BusinessRuleException("QA-1024", "举报对象不合法");
         }
         String title = Guard.requireText(questionTitle, 1, 150, "QA-1024", "问题标题");
+        String hash = Guard.requireText(contentHash, 1, 64, "QA-1024", "内容快照");
+        String excerpt = Guard.requireText(contentExcerpt, 1, MAX_EXCERPT, "QA-1024", "内容快照");
         return new Report(null, targetType, targetId, questionId, title, reporterId, targetAuthorId,
-                reason, normalizedDetail(detail), ReportStatus.PENDING, null, null, null,
-                Objects.requireNonNull(now), 0);
+                reason, normalizedDetail(detail), hash, excerpt, ReportStatus.PENDING, null, null, null,
+                Objects.requireNonNull(now), 0, AiAdvice.pending());
     }
 
     public static Report reconstitute(Long id, ReportTargetType targetType, long targetId, long questionId,
                                       String questionTitle, long reporterId, long targetAuthorId,
-                                      ReportReason reason, String detail, ReportStatus status, Long handledBy,
-                                      Instant handledAt, String resolution, Instant createdAt, long version) {
+                                      ReportReason reason, String detail, String contentHash, String contentExcerpt,
+                                      ReportStatus status, Long handledBy, Instant handledAt, String resolution,
+                                      Instant createdAt, long version, AiAdvice aiAdvice) {
         return new Report(id, targetType, targetId, questionId, questionTitle, reporterId, targetAuthorId,
-                reason, detail, status, handledBy, handledAt, resolution, createdAt, version);
+                reason, detail, contentHash, contentExcerpt, status, handledBy, handledAt, resolution, createdAt,
+                version, aiAdvice);
     }
 
     /**
@@ -94,14 +113,70 @@ public class Report {
         this.resolution = normalizedDetail(note);
     }
 
+    /**
+     * AI 建议异步生成完成。重复投递时如果已经 READY/FAILED 则忽略，避免覆盖管理员已看到的建议。
+     */
+    public void applyAiAdvice(ReportReason suggestedReason, AiRiskLevel riskLevel, double confidence,
+                              String summary, String evidence, String model, String promptVersion, Instant now) {
+        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+            return;
+        }
+        if (suggestedReason == null || riskLevel == null) {
+            throw new BusinessRuleException("QA-1025", "AI 建议内容不完整");
+        }
+        this.aiAdvice = AiAdvice.ready(suggestedReason, riskLevel, Math.min(1.0, Math.max(0.0, confidence)),
+                requiredText(summary, MAX_SUMMARY, "QA-1025", "AI 建议摘要"),
+                optionalText(evidence, MAX_EVIDENCE, "QA-1025", "AI 建议证据"),
+                requiredText(model, MAX_MODEL, "QA-1025", "AI 模型"),
+                optionalText(promptVersion, MAX_PROMPT_VERSION, "QA-1025", "prompt 版本"),
+                Objects.requireNonNull(now));
+    }
+
+    /** AI 建议生成失败；失败只影响建议本身，不改变举报状态。 */
+    public void failAiAdvice(String model, String promptVersion, Instant now) {
+        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+            return;
+        }
+        this.aiAdvice = AiAdvice.failed(optionalText(model, MAX_MODEL, "QA-1025", "AI 模型"),
+                optionalText(promptVersion, MAX_PROMPT_VERSION, "QA-1025", "prompt 版本"),
+                Objects.requireNonNull(now));
+    }
+
+    /** 管理员采纳/推翻 AI 建议；只记录反馈用于评估，不能替代处理动作。 */
+    public void recordAiAdviceFeedback(Actor actor, AiAdviceFeedback feedback, String note, Instant now) {
+        if (!actor.isAdmin()) {
+            throw new ForbiddenException("QA-3008", "只有管理员可以反馈 AI 建议");
+        }
+        if (aiAdvice.status() != AiAdviceStatus.READY) {
+            throw new BusinessRuleException("QA-1025", "AI 建议尚未生成或不可用");
+        }
+        if (feedback == null || feedback == AiAdviceFeedback.NONE) {
+            throw new BusinessRuleException("QA-1025", "AI 建议反馈只能是采纳或推翻");
+        }
+        this.aiAdvice = aiAdvice.withFeedback(feedback, actor.userId(),
+                optionalText(note, MAX_TEXT, "QA-1023", "反馈说明"), Objects.requireNonNull(now));
+    }
+
     private static String normalizedDetail(String value) {
+        return optionalText(value, MAX_TEXT, "QA-1023", "举报说明");
+    }
+
+    private static String requiredText(String value, int max, String code, String label) {
+        String normalized = optionalText(value, max, code, label);
+        if (normalized == null) {
+            throw new BusinessRuleException(code, label + "不能为空");
+        }
+        return normalized;
+    }
+
+    private static String optionalText(String value, int max, String code, String label) {
         if (value == null || value.isBlank()) {
             return null;
         }
         String trimmed = value.strip();
         int length = trimmed.codePointCount(0, trimmed.length());
-        if (length > MAX_TEXT) {
-            throw new BusinessRuleException("QA-1023", "举报说明不能超过 " + MAX_TEXT + " 字");
+        if (length > max) {
+            throw new BusinessRuleException(code, label + "不能超过 " + max + " 字");
         }
         return trimmed;
     }
@@ -122,10 +197,13 @@ public class Report {
     public long targetAuthorId() { return targetAuthorId; }
     public ReportReason reason() { return reason; }
     public String detail() { return detail; }
+    public String contentHash() { return contentHash; }
+    public String contentExcerpt() { return contentExcerpt; }
     public ReportStatus status() { return status; }
     public Long handledBy() { return handledBy; }
     public Instant handledAt() { return handledAt; }
     public String resolution() { return resolution; }
     public Instant createdAt() { return createdAt; }
     public long version() { return version; }
+    public AiAdvice aiAdvice() { return aiAdvice; }
 }

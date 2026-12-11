@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  AiAdviceFeedback,
   AuditEntry,
   Bounty,
   Course,
@@ -213,6 +214,12 @@ export const api = {
   handleReport: (reportId: number, decision: 'RESOLVE' | 'DISMISS', note?: string) =>
     request<void>('POST', `/v1/admin/reports/${reportId}/handle`, {
       decision,
+      note: note?.trim() || undefined,
+    }),
+  /** 管理员对 AI 建议记录采纳/推翻；只用于评估，不改变举报处理结果。 */
+  feedbackReportAdvice: (reportId: number, feedback: AiAdviceFeedback, note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/ai-advice/feedback`, {
+      feedback,
       note: note?.trim() || undefined,
     }),
 

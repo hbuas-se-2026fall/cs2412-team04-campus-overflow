@@ -16,7 +16,11 @@ vi.mock('../api', () => {
   }
   return {
     ApiError,
-    api: { adminReports: vi.fn(), handleReport: vi.fn() },
+    api: {
+      adminReports: vi.fn(),
+      handleReport: vi.fn(),
+      feedbackReportAdvice: vi.fn(),
+    },
   };
 });
 
@@ -65,6 +69,51 @@ describe('AdminReportsPage 举报审核台', () => {
 
     await waitFor(() => expect(api.handleReport).toHaveBeenCalledWith(1, 'RESOLVE', '已核实'));
     expect(await screen.findByText(/已处理举报 #1/)).toBeInTheDocument();
+  });
+
+  it('展示 AI 建议并允许管理员采纳/推翻反馈', async () => {
+    const withAdvice = {
+      ...report,
+      contentExcerpt: '举报时保存的内容快照',
+      contentChanged: true,
+      currentContentExcerpt: '举报后修改过的当前内容快照',
+      aiAdvice: {
+        status: 'READY' as const,
+        suggestedReason: 'SPAM' as const,
+        riskLevel: 'HIGH' as const,
+        confidence: 0.78,
+        summary: '疑似广告链接，建议人工核实',
+        evidence: '内容包含短链接',
+        model: 'RULE_V1',
+        promptVersion: 'moderation-rule-v1',
+        generatedAt: '2026-12-10T06:20:00Z',
+        feedback: 'NONE' as const,
+        feedbackBy: null,
+        feedbackByName: null,
+        feedbackAt: null,
+        feedbackNote: null,
+      },
+    };
+    vi.mocked(api.adminReports).mockResolvedValue({
+      items: [withAdvice],
+      total: 1,
+      page: 1,
+      size: 20,
+    });
+    vi.mocked(api.feedbackReportAdvice).mockResolvedValue(undefined);
+    renderPage();
+
+    expect(await screen.findByText(/AI：垃圾广告/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '处理' }));
+
+    expect(await screen.findByText('AI 建议（仅供参考）')).toBeInTheDocument();
+    expect(screen.getByText('疑似广告链接，建议人工核实')).toBeInTheDocument();
+    expect(screen.getByText(/内容在举报后发生过修改/)).toBeInTheDocument();
+    expect(screen.getByText('举报后修改过的当前内容快照')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '采纳建议' }));
+
+    await waitFor(() => expect(api.feedbackReportAdvice).toHaveBeenCalledWith(1, 'ACCEPTED'));
+    expect((await screen.findAllByText('已采纳 AI 建议')).length).toBeGreaterThan(0);
   });
 
   it('可以切换到已处理筛选', async () => {

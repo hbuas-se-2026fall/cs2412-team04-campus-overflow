@@ -85,6 +85,14 @@ class EventFieldOrderContractTest {
     }
 
     @Test
+    @DisplayName("ReportCreatedEvent：eventId, occurredAt, reportId, targetType, targetId, questionId, questionTitle, reporterId, targetAuthorId, reason, detail, contentExcerpt")
+    void reportCreatedOrder() {
+        assertThat(componentsOf(ReportCreatedEvent.class)).containsExactly(
+                "eventId", "occurredAt", "reportId", "targetType", "targetId", "questionId",
+                "questionTitle", "reporterId", "targetAuthorId", "reason", "detail", "contentExcerpt");
+    }
+
+    @Test
     @DisplayName("ReportHandledEvent：eventId, occurredAt, reportId, reporterId, targetAuthorId, questionId, questionTitle, status, resolution")
     void reportHandledOrder() {
         assertThat(componentsOf(ReportHandledEvent.class)).containsExactly(
