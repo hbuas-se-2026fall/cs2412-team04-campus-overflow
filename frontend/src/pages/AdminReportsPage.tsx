@@ -45,6 +45,21 @@ const AI_FEEDBACK_LABELS = {
   OVERRIDDEN: '已推翻 AI 建议',
 } as const;
 
+const GUIDANCE_LABELS = {
+  NONE: '',
+  DRAFT: '整改建议草稿',
+  APPROVED: '整改建议待发送',
+  SENT: '整改建议已发送',
+  INTERNAL: 'AI 维护单',
+} as const;
+
+const APPEAL_LABELS = {
+  NONE: '',
+  PENDING: '申诉待处理',
+  UPHELD: '申诉已维持原结论',
+  OVERTURNED: '申诉已推翻原结论',
+} as const;
+
 type StatusFilter = ReportStatus | '';
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
@@ -76,6 +91,14 @@ export function AdminReportsPage() {
   const [actionError, setActionError] = useState('');
   const [adviceBusy, setAdviceBusy] = useState(false);
   const [adviceError, setAdviceError] = useState('');
+  const [guidanceTarget, setGuidanceTarget] = useState<ReportView | null>(null);
+  const [guidanceText, setGuidanceText] = useState('');
+  const [guidanceBusy, setGuidanceBusy] = useState(false);
+  const [guidanceError, setGuidanceError] = useState('');
+  const [appealTarget, setAppealTarget] = useState<ReportView | null>(null);
+  const [appealNote, setAppealNote] = useState('');
+  const [appealBusy, setAppealBusy] = useState(false);
+  const [appealError, setAppealError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -148,6 +171,90 @@ export function AdminReportsPage() {
       setAdviceError(errorMessage(e));
     } finally {
       setAdviceBusy(false);
+    }
+  };
+
+  const openGuidance = (report: ReportView) => {
+    setGuidanceTarget(report);
+    setGuidanceText(report.guidance?.text ?? '');
+    setGuidanceError('');
+  };
+
+  const refreshGuidance = async (reportId: number) => {
+    const context = await api.appealContext(reportId);
+    setGuidanceText(context.guidance?.text ?? '');
+    setReloadKey((key) => key + 1);
+  };
+
+  const generateGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.generateReportGuidance(guidanceTarget.id);
+      await refreshGuidance(guidanceTarget.id);
+      setNotice(`已生成举报 #${guidanceTarget.id} 的整改建议草稿`);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const saveGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.updateReportGuidance(guidanceTarget.id, guidanceText);
+      setNotice(`已保存举报 #${guidanceTarget.id} 的整改建议草稿`);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const sendGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.sendReportGuidance(guidanceTarget.id, guidanceText);
+      setNotice(`整改建议已发送给举报 #${guidanceTarget.id} 的被举报人`);
+      setGuidanceTarget(null);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const openAppeal = (report: ReportView) => {
+    setAppealTarget(report);
+    setAppealNote('');
+    setAppealError('');
+  };
+
+  const decideAppeal = async (decision: 'UPHELD' | 'OVERTURNED') => {
+    if (!appealTarget) return;
+    setAppealBusy(true);
+    setAppealError('');
+    try {
+      await api.handleReportAppeal(appealTarget.id, decision, appealNote);
+      setNotice(
+        decision === 'OVERTURNED'
+          ? `已推翻举报 #${appealTarget.id} 的原结论`
+          : `已维持举报 #${appealTarget.id} 的原结论`,
+      );
+      setAppealTarget(null);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setAppealError(errorMessage(e));
+    } finally {
+      setAppealBusy(false);
     }
   };
 
@@ -258,6 +365,12 @@ export function AdminReportsPage() {
                         </div>
                       )}
                       {report.resolution && <div className="muted">备注：{report.resolution}</div>}
+                      {report.guidance?.status && report.guidance.status !== 'NONE' && (
+                        <div className="muted">{GUIDANCE_LABELS[report.guidance.status]}</div>
+                      )}
+                      {report.appeal?.status && report.appeal.status !== 'NONE' && (
+                        <div className="muted">{APPEAL_LABELS[report.appeal.status]}</div>
+                      )}
                     </td>
                     <td>
                       {report.status === 'PENDING' ? (
@@ -273,7 +386,17 @@ export function AdminReportsPage() {
                           处理
                         </button>
                       ) : (
-                        <span className="muted">已结束</span>
+                        <div className="admin-actions">
+                          {report.status === 'RESOLVED' && (
+                            <button onClick={() => openGuidance(report)}>
+                              {report.guidance?.status === 'INTERNAL' ? 'AI 维护单' : '整改建议'}
+                            </button>
+                          )}
+                          {report.appeal?.status === 'PENDING' && (
+                            <button onClick={() => openAppeal(report)}>处理申诉</button>
+                          )}
+                          <span className="muted">已结束</span>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -360,6 +483,128 @@ export function AdminReportsPage() {
                 disabled={busy}
               >
                 {busy ? '提交中…' : '标记已处理'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {guidanceTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !guidanceBusy && setGuidanceTarget(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="整改建议"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>整改建议 #{guidanceTarget.id}</h2>
+            <div className="report-target">
+              <b>{guidanceTarget.questionTitle}</b>
+              <div className="muted">
+                {TARGET_LABELS[guidanceTarget.targetType]} #{guidanceTarget.targetId} · 被举报人{' '}
+                {guidanceTarget.targetAuthorName}
+              </div>
+              {guidanceTarget.guidance?.status === 'INTERNAL' && (
+                <p className="warn">这是 AI 回答维护单，不会发送给普通用户。</p>
+              )}
+              {guidanceTarget.guidance?.status === 'SENT' && <p className="ok">整改建议已发送给被举报人。</p>}
+            </div>
+            <label>
+              建议内容
+              <textarea
+                aria-label="整改建议内容"
+                rows={5}
+                maxLength={1000}
+                value={guidanceText}
+                onChange={(event) => setGuidanceText(event.target.value)}
+                placeholder="说明可能的问题和修改建议；只会在管理员确认后发送"
+              />
+            </label>
+            {guidanceError && <p className="error">{guidanceError}</p>}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setGuidanceTarget(null)} disabled={guidanceBusy}>
+                关闭
+              </button>
+              {guidanceTarget.guidance?.status !== 'SENT' && (
+                <>
+                  <button type="button" onClick={() => void generateGuidance()} disabled={guidanceBusy}>
+                    {guidanceBusy ? '处理中…' : '生成草稿'}
+                  </button>
+                  <button type="button" onClick={() => void saveGuidance()} disabled={guidanceBusy}>
+                    保存草稿
+                  </button>
+                  {guidanceTarget.guidance?.status !== 'INTERNAL' &&
+                    guidanceTarget.targetAuthorId !== -100 && (
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => void sendGuidance()}
+                        disabled={guidanceBusy || !guidanceText.trim()}
+                      >
+                        发送给被举报人
+                      </button>
+                    )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {appealTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !appealBusy && setAppealTarget(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="处理申诉"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>处理申诉 #{appealTarget.id}</h2>
+            <div className="report-target">
+              <b>{appealTarget.questionTitle}</b>
+              <div className="muted">
+                被举报人 {appealTarget.targetAuthorName} · 原处理：{STATUS_LABELS[appealTarget.status]}
+              </div>
+              <div>申诉理由：{appealTarget.appeal?.reason || '—'}</div>
+              {appealTarget.contentChanged && (
+                <div className="warn">内容在举报后已修改，可结合当前内容判断是否属于误判。</div>
+              )}
+            </div>
+            <label>
+              处理备注（可选）
+              <textarea
+                aria-label="申诉处理备注"
+                rows={3}
+                maxLength={500}
+                value={appealNote}
+                onChange={(event) => setAppealNote(event.target.value)}
+              />
+            </label>
+            {appealError && <p className="error">{appealError}</p>}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setAppealTarget(null)} disabled={appealBusy}>
+                取消
+              </button>
+              <button type="button" onClick={() => void decideAppeal('UPHELD')} disabled={appealBusy}>
+                维持原结论
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void decideAppeal('OVERTURNED')}
+                disabled={appealBusy}
+              >
+                推翻原结论
               </button>
             </div>
           </div>

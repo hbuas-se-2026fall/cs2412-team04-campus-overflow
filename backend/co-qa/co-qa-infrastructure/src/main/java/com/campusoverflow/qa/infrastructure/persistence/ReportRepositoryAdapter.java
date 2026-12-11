@@ -3,7 +3,11 @@ package com.campusoverflow.qa.infrastructure.persistence;
 import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
+import com.campusoverflow.qa.domain.AppealStatus;
+import com.campusoverflow.qa.domain.GuidanceStatus;
 import com.campusoverflow.qa.domain.Report;
+import com.campusoverflow.qa.domain.ReportAppeal;
+import com.campusoverflow.qa.domain.ReportGuidance;
 import com.campusoverflow.qa.domain.ReportRepository;
 import com.campusoverflow.qa.domain.ReportStatus;
 import com.campusoverflow.qa.domain.ReportTargetType;
@@ -54,6 +58,23 @@ public class ReportRepositoryAdapter implements ReportRepository {
         entity.setAiFeedbackBy(advice.feedbackBy());
         entity.setAiFeedbackAt(advice.feedbackAt());
         entity.setAiFeedbackNote(advice.feedbackNote());
+        ReportGuidance guidance = report.guidance();
+        entity.setGuidanceStatus(guidance.status());
+        entity.setGuidanceText(guidance.text());
+        entity.setGuidanceSource(guidance.source());
+        entity.setGuidanceModel(guidance.model());
+        entity.setGuidancePromptVersion(guidance.promptVersion());
+        entity.setGuidanceGeneratedAt(guidance.generatedAt());
+        entity.setGuidanceApprovedBy(guidance.approvedBy());
+        entity.setGuidanceApprovedAt(guidance.approvedAt());
+        entity.setGuidanceSentAt(guidance.sentAt());
+        ReportAppeal appeal = report.appeal();
+        entity.setAppealStatus(appeal.status());
+        entity.setAppealReason(appeal.reason());
+        entity.setAppealRequestedAt(appeal.requestedAt());
+        entity.setAppealDecidedBy(appeal.decidedBy());
+        entity.setAppealDecidedAt(appeal.decidedAt());
+        entity.setAppealDecisionNote(appeal.decisionNote());
         jpa.save(entity);
         return report;
     }
@@ -102,11 +123,18 @@ public class ReportRepositoryAdapter implements ReportRepository {
                 e.getAiConfidence(), e.getAiSummary(), e.getAiEvidence(), e.getAiModel(),
                 e.getAiPromptVersion(), e.getAiGeneratedAt(), feedback, e.getAiFeedbackBy(),
                 e.getAiFeedbackAt(), e.getAiFeedbackNote());
+        GuidanceStatus guidanceStatus = e.getGuidanceStatus() == null ? GuidanceStatus.NONE : e.getGuidanceStatus();
+        ReportGuidance guidance = new ReportGuidance(guidanceStatus, e.getGuidanceText(), e.getGuidanceSource(),
+                e.getGuidanceModel(), e.getGuidancePromptVersion(), e.getGuidanceGeneratedAt(),
+                e.getGuidanceApprovedBy(), e.getGuidanceApprovedAt(), e.getGuidanceSentAt());
+        AppealStatus appealStatus = e.getAppealStatus() == null ? AppealStatus.NONE : e.getAppealStatus();
+        ReportAppeal appeal = new ReportAppeal(appealStatus, e.getAppealReason(), e.getAppealRequestedAt(),
+                e.getAppealDecidedBy(), e.getAppealDecidedAt(), e.getAppealDecisionNote());
         return Report.reconstitute(e.getId(), e.getTargetType(), e.getTargetId(), e.getQuestionId(),
                 e.getQuestionTitle(), e.getReporterId(), e.getTargetAuthorId(), e.getReason(), e.getDetail(),
                 e.getContentHash() == null ? "" : e.getContentHash(),
                 e.getContentExcerpt() == null ? "" : e.getContentExcerpt(),
                 e.getStatus(), e.getHandledBy(), e.getHandledAt(), e.getResolution(), e.getCreatedAt(),
-                e.getVersion(), advice);
+                e.getVersion(), advice, guidance, appeal);
     }
 }

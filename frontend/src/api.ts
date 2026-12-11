@@ -1,6 +1,7 @@
 import type {
   AdminUser,
   AiAdviceFeedback,
+  AppealContextView,
   AuditEntry,
   Bounty,
   Course,
@@ -220,6 +221,20 @@ export const api = {
   feedbackReportAdvice: (reportId: number, feedback: AiAdviceFeedback, note?: string) =>
     request<void>('POST', `/v1/admin/reports/${reportId}/ai-advice/feedback`, {
       feedback,
+      note: note?.trim() || undefined,
+    }),
+  generateReportGuidance: (reportId: number) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/guidance/generate`, {}),
+  updateReportGuidance: (reportId: number, text: string) =>
+    request<void>('PUT', `/v1/admin/reports/${reportId}/guidance`, { text }),
+  sendReportGuidance: (reportId: number, text?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/guidance/send`, { text }),
+  appealContext: (reportId: number) => get<AppealContextView>(`/v1/reports/${reportId}/appeal`),
+  requestReportAppeal: (reportId: number, reason: string) =>
+    request<void>('POST', `/v1/reports/${reportId}/appeals`, { reason }),
+  handleReportAppeal: (reportId: number, decision: 'UPHELD' | 'OVERTURNED', note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/appeal/handle`, {
+      decision,
       note: note?.trim() || undefined,
     }),
 

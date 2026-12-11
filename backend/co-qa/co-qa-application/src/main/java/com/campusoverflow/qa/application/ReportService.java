@@ -2,17 +2,23 @@ package com.campusoverflow.qa.application;
 
 import com.campusoverflow.identity.api.IdentityApi;
 import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.qa.api.event.ReportAppealDecidedEvent;
 import com.campusoverflow.qa.api.event.ReportCreatedEvent;
+import com.campusoverflow.qa.api.event.ReportGuidanceSentEvent;
 import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.qa.application.command.AiAdviceCommand;
 import com.campusoverflow.qa.application.command.CreateReportCommand;
 import com.campusoverflow.qa.application.query.AiAdviceView;
+import com.campusoverflow.qa.application.query.AppealContextView;
+import com.campusoverflow.qa.application.query.AppealView;
+import com.campusoverflow.qa.application.query.GuidanceView;
 import com.campusoverflow.qa.application.query.ReportView;
 import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
 import com.campusoverflow.qa.domain.AiRiskLevel;
 import com.campusoverflow.qa.domain.Answer;
+import com.campusoverflow.qa.domain.GuidanceStatus;
 import com.campusoverflow.qa.domain.AnswerRepository;
 import com.campusoverflow.qa.domain.Comment;
 import com.campusoverflow.qa.domain.CommentRepository;
@@ -114,6 +120,12 @@ public class ReportService {
             if (report.aiAdvice().feedbackBy() != null) {
                 userIds.add(report.aiAdvice().feedbackBy());
             }
+            if (report.guidance().approvedBy() != null) {
+                userIds.add(report.guidance().approvedBy());
+            }
+            if (report.appeal().decidedBy() != null) {
+                userIds.add(report.appeal().decidedBy());
+            }
         }
         Map<Long, UserSummary> users = userIds.isEmpty() ? Map.of() : identity.findUsers(userIds);
         Map<String, ContentState> contentStates = new HashMap<>();
@@ -131,6 +143,15 @@ public class ReportService {
             RiskCounts counts = riskCounts(report, recentSince, riskCountCache);
             List<String> signals = riskSignals(counts);
             int priority = priorityScore(advice, counts, state.changed());
+            var guidance = report.guidance();
+            GuidanceView guidanceView = new GuidanceView(guidance.status(), guidance.text(), guidance.source(),
+                    guidance.model(), guidance.promptVersion(), guidance.generatedAt(), guidance.approvedBy(),
+                    guidance.approvedBy() == null ? null : name(users, guidance.approvedBy()),
+                    guidance.approvedAt(), guidance.sentAt());
+            var appeal = report.appeal();
+            AppealView appealView = new AppealView(appeal.status(), appeal.reason(), appeal.requestedAt(),
+                    appeal.decidedBy(), appeal.decidedBy() == null ? null : name(users, appeal.decidedBy()),
+                    appeal.decidedAt(), appeal.decisionNote());
             return new ReportView(report.id(), report.targetType(), report.targetId(),
                     report.questionId(), report.questionTitle(), report.reporterId(),
                     name(users, report.reporterId()), report.targetAuthorId(),
@@ -138,7 +159,7 @@ public class ReportService {
                     report.status(), report.createdAt(), report.handledBy(),
                     report.handledBy() == null ? null : name(users, report.handledBy()), report.handledAt(),
                     report.resolution(), report.contentExcerpt(), state.changed(), state.currentExcerpt(),
-                    priority, counts.pending(), counts.recent(), signals, adviceView);
+                    priority, counts.pending(), counts.recent(), signals, adviceView, guidanceView, appealView);
         });
     }
 
@@ -199,6 +220,101 @@ public class ReportService {
         String action = feedback == AiAdviceFeedback.ACCEPTED ? "AI_ADVICE_ACCEPTED" : "AI_ADVICE_OVERRIDDEN";
         audit.record(action, actor.userId(), "REPORT", String.valueOf(reportId),
                 note == null || note.isBlank() ? null : note.strip());
+    }
+
+    /** 生成整改建议草稿；真正的 AI 文本可由 bootstrap 替换，这里保留可直接验收的模板回退。 */
+    @Transactional
+    public void generateGuidanceDraft(Actor actor, long reportId) {
+        requireAdmin(actor);
+        Report report = loadReport(reportId);
+        String text = switch (report.reason()) {
+            case SPAM -> "你的内容可能包含广告或推广信息。请删除外部链接、联系方式或推广话术，"
+                    + "保留与问题本身相关的说明。";
+            case ABUSE -> "你的内容可能包含攻击性表达。请改为针对问题本身的中性讨论，避免针对个人。";
+            case OFF_TOPIC -> "你的内容可能与当前问题或课程无关。请补充与问题直接相关的信息，或移到合适的讨论位置。";
+            case OTHER -> "管理员认为你的内容可能需要调整。请结合原问题补充依据或修改表述；如有异议可提交申诉。";
+        };
+        report.applyGuidanceDraft(text, "TEMPLATE", "RULE_V1", "guidance-template-v1", clock.instant());
+        reports.save(report);
+        audit.record("GUIDANCE_GENERATED", actor.userId(), "REPORT", String.valueOf(reportId), null);
+    }
+
+    /** 管理员编辑草稿；发送前必须显式调用 sendGuidance。 */
+    @Transactional
+    public void updateGuidanceDraft(Actor actor, long reportId, String text) {
+        requireAdmin(actor);
+        Report report = loadReport(reportId);
+        report.applyGuidanceDraft(text, "ADMIN", null, null, clock.instant());
+        reports.save(report);
+        audit.record("GUIDANCE_DRAFTED", actor.userId(), "REPORT", String.valueOf(reportId), null);
+    }
+
+    /** 管理员确认并发送整改建议；发送动作本身就是人工确认。 */
+    @Transactional
+    public void sendGuidance(Actor actor, long reportId, String text) {
+        requireAdmin(actor);
+        Report report = loadReport(reportId);
+        Instant now = clock.instant();
+        if (text != null && !text.isBlank()) {
+            report.applyGuidanceDraft(text, "ADMIN", null, null, now);
+        }
+        report.approveGuidance(actor, report.guidance().text(), now);
+        report.markGuidanceSent(actor, now);
+        reports.save(report);
+        audit.record("GUIDANCE_SENT", actor.userId(), "REPORT", String.valueOf(reportId), null);
+        events.publish(new ReportGuidanceSentEvent(EventIds.next(), now, reportId, report.targetAuthorId(),
+                report.questionId(), report.questionTitle(), report.guidance().text()));
+    }
+
+    /** 被举报人提交申诉；修改后复核也走这里，管理员结合内容变更快照判断。 */
+    @Transactional
+    public void requestAppeal(Actor actor, long reportId, String reason) {
+        Report report = loadReport(reportId);
+        report.requestAppeal(actor, reason, clock.instant());
+        reports.save(report);
+        audit.record("REPORT_APPEALED", actor.userId(), "REPORT", String.valueOf(reportId), null);
+    }
+
+    /** 管理员处理申诉。 */
+    @Transactional
+    public void decideAppeal(Actor actor, long reportId, boolean overturn, String note) {
+        requireAdmin(actor);
+        Report report = loadReport(reportId);
+        report.decideAppeal(actor, overturn, note, clock.instant());
+        reports.save(report);
+        String action = overturn ? "APPEAL_OVERTURNED" : "APPEAL_UPHELD";
+        audit.record(action, actor.userId(), "REPORT", String.valueOf(reportId),
+                note == null || note.isBlank() ? null : note.strip());
+        events.publish(new ReportAppealDecidedEvent(EventIds.next(), clock.instant(), reportId,
+                report.targetAuthorId(), report.questionId(), report.questionTitle(),
+                report.appeal().status().name(), report.appeal().decisionNote()));
+    }
+
+    /** 被举报人（或管理员）查看申诉页所需信息；绝不返回举报人身份和举报说明。 */
+    @Transactional(readOnly = true)
+    public AppealContextView getAppealContext(Actor actor, long reportId) {
+        Report report = loadReport(reportId);
+        if (!actor.isAdmin() && actor.userId() != report.targetAuthorId()) {
+            throw new ForbiddenException("QA-3009", "只有被举报人可以查看该申诉");
+        }
+        ContentState state = contentState(report, new HashMap<>());
+        var guidance = report.guidance();
+        GuidanceView guidanceView = (actor.isAdmin() || guidance.status() == GuidanceStatus.SENT)
+                ? new GuidanceView(guidance.status(), guidance.text(), guidance.source(), guidance.model(),
+                guidance.promptVersion(), guidance.generatedAt(), guidance.approvedBy(), null,
+                guidance.approvedAt(), guidance.sentAt())
+                : null;
+        var appeal = report.appeal();
+        AppealView appealView = new AppealView(appeal.status(), appeal.reason(), appeal.requestedAt(),
+                appeal.decidedBy(), null, appeal.decidedAt(), appeal.decisionNote());
+        return new AppealContextView(report.id(), report.targetType(), report.targetId(), report.questionId(),
+                report.questionTitle(), report.status(), report.reason(), report.resolution(), report.handledAt(),
+                report.contentExcerpt(), state.changed(), state.currentExcerpt(), guidanceView, appealView);
+    }
+
+    private Report loadReport(long reportId) {
+        return reports.findById(reportId)
+                .orElseThrow(() -> new NotFoundException("QA-4004", "举报不存在"));
     }
 
     private TargetInfo resolveTarget(Actor actor, ReportTargetType type, long targetId) {

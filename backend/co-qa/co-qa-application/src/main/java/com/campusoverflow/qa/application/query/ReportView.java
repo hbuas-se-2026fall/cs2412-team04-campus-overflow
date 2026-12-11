@@ -13,5 +13,6 @@ public record ReportView(long id, ReportTargetType targetType, long targetId, lo
                          ReportStatus status, Instant createdAt, Long handledBy, String handledByName,
                          Instant handledAt, String resolution, String contentExcerpt, boolean contentChanged,
                          String currentContentExcerpt, int priorityScore, long sameTargetPendingCount,
-                         long recentReportCount, List<String> riskSignals, AiAdviceView aiAdvice) {
+                         long recentReportCount, List<String> riskSignals, AiAdviceView aiAdvice,
+                         GuidanceView guidance, AppealView appeal) {
 }

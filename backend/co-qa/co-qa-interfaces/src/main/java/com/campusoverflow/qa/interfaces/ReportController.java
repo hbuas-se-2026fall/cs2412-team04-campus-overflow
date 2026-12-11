@@ -2,6 +2,7 @@ package com.campusoverflow.qa.interfaces;
 
 import com.campusoverflow.qa.application.ReportService;
 import com.campusoverflow.qa.application.command.CreateReportCommand;
+import com.campusoverflow.qa.application.query.AppealContextView;
 import com.campusoverflow.qa.application.query.ReportView;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.ReportReason;
@@ -24,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +76,66 @@ public class ReportController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "被举报人查看申诉上下文（不含举报人信息）")
+    @GetMapping("/api/v1/reports/{reportId}/appeal")
+    public AppealContextView appealContext(@Parameter(hidden = true) Actor actor,
+                                           @PathVariable long reportId) {
+        return reports.getAppealContext(actor, reportId);
+    }
+
+    @Operation(summary = "被举报人提交申诉/修改后复核")
+    @PostMapping("/api/v1/reports/{reportId}/appeals")
+    public ResponseEntity<Void> appeal(@Parameter(hidden = true) Actor actor,
+                                       @PathVariable long reportId,
+                                       @Valid @RequestBody AppealRequest req) {
+        reports.requestAppeal(actor, reportId, req.reason());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "管理员生成整改建议草稿")
+    @PostMapping("/api/v1/admin/reports/{reportId}/guidance/generate")
+    public ResponseEntity<Void> generateGuidance(@Parameter(hidden = true) Actor actor,
+                                                 @PathVariable long reportId) {
+        reports.generateGuidanceDraft(actor, reportId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "管理员编辑整改建议草稿")
+    @PutMapping("/api/v1/admin/reports/{reportId}/guidance")
+    public ResponseEntity<Void> updateGuidance(@Parameter(hidden = true) Actor actor,
+                                               @PathVariable long reportId,
+                                               @Valid @RequestBody GuidanceTextRequest req) {
+        reports.updateGuidanceDraft(actor, reportId, req.text());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "管理员确认并发送整改建议")
+    @PostMapping("/api/v1/admin/reports/{reportId}/guidance/send")
+    public ResponseEntity<Void> sendGuidance(@Parameter(hidden = true) Actor actor,
+                                             @PathVariable long reportId,
+                                             @RequestBody(required = false) GuidanceTextRequest req) {
+        reports.sendGuidance(actor, reportId, req == null ? null : req.text());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "管理员处理申诉：UPHELD 或 OVERTURNED")
+    @PostMapping("/api/v1/admin/reports/{reportId}/appeal/handle")
+    public ResponseEntity<Void> handleAppeal(@Parameter(hidden = true) Actor actor,
+                                             @PathVariable long reportId,
+                                             @Valid @RequestBody AppealDecisionRequest req) {
+        boolean overturn;
+        if ("OVERTURNED".equalsIgnoreCase(req.decision())) {
+            overturn = true;
+        } else if ("UPHELD".equalsIgnoreCase(req.decision())) {
+            overturn = false;
+        } else {
+            throw new com.campusoverflow.shared.domain.BusinessRuleException("QA-1027",
+                    "申诉处理动作只能是 UPHELD 或 OVERTURNED");
+        }
+        reports.decideAppeal(actor, reportId, overturn, req.note());
+        return ResponseEntity.noContent().build();
+    }
+
     public record CreateReportRequest(@NotNull ReportTargetType targetType,
                                       @Positive long targetId,
                                       @NotNull ReportReason reason,
@@ -86,5 +148,15 @@ public class ReportController {
 
     public record AiAdviceFeedbackRequest(@NotNull AiAdviceFeedback feedback,
                                           @Size(max = 500) String note) {
+    }
+
+    public record GuidanceTextRequest(@Size(max = 1000) String text) {
+    }
+
+    public record AppealRequest(@NotBlank @Size(max = 1000) String reason) {
+    }
+
+    public record AppealDecisionRequest(@NotBlank String decision,
+                                        @Size(max = 500) String note) {
     }
 }

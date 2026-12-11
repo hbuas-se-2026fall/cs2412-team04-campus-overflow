@@ -193,6 +193,48 @@ export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 export type AiAdviceStatus = 'PENDING' | 'READY' | 'FAILED' | 'SKIPPED';
 export type AiRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 export type AiAdviceFeedback = 'NONE' | 'ACCEPTED' | 'OVERRIDDEN';
+export type GuidanceStatus = 'NONE' | 'DRAFT' | 'APPROVED' | 'SENT' | 'INTERNAL';
+export type AppealStatus = 'NONE' | 'PENDING' | 'UPHELD' | 'OVERTURNED';
+
+export interface GuidanceView {
+  status: GuidanceStatus;
+  text: string | null;
+  source: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  generatedAt: string | null;
+  approvedBy: number | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  sentAt: string | null;
+}
+
+export interface AppealView {
+  status: AppealStatus;
+  reason: string | null;
+  requestedAt: string | null;
+  decidedBy: number | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
+export interface AppealContextView {
+  reportId: number;
+  targetType: ReportTargetType;
+  targetId: number;
+  questionId: number;
+  questionTitle: string;
+  status: ReportStatus;
+  reason: ReportReason;
+  resolution: string | null;
+  handledAt: string | null;
+  contentExcerpt: string;
+  contentChanged: boolean;
+  currentContentExcerpt: string | null;
+  guidance: GuidanceView | null;
+  appeal: AppealView;
+}
 
 /** AI 建议只读视图，仅作管理员参考；不包含任何自动处理动作。 */
 export interface AiAdviceView {
@@ -239,6 +281,8 @@ export interface ReportView {
   recentReportCount?: number;
   riskSignals?: string[];
   aiAdvice?: AiAdviceView | null;
+  guidance?: GuidanceView | null;
+  appeal?: AppealView | null;
 }
 
 /** 管理端对账结果：声誉账户值 vs 账本求和（后端 ReconciliationService.Mismatch） */

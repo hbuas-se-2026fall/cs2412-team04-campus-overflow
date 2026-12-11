@@ -20,6 +20,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AdminAuditPage } from './pages/AdminAuditPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
+import { AppealPage } from './pages/AppealPage';
 
 function Header() {
   const { me, logout } = useAuth();
@@ -147,6 +148,14 @@ export function App() {
               element={
                 <RequireAuth>
                   <NotificationsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/appeals/:reportId"
+              element={
+                <RequireAuth>
+                  <AppealPage />
                 </RequireAuth>
               }
             />
