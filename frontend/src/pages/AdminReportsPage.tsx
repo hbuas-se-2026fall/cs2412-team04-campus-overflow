@@ -12,6 +12,7 @@ import type {
   ReportStatus,
   ReportTargetType,
   ReportView,
+  ReportWeeklyReport,
 } from '../types';
 
 const PAGE_SIZE = 20;
@@ -111,6 +112,9 @@ export function AdminReportsPage() {
   const [clusters, setClusters] = useState<ReportCluster[] | null>(null);
   const [clusterBusy, setClusterBusy] = useState(false);
   const [clusterError, setClusterError] = useState('');
+  const [weekly, setWeekly] = useState<ReportWeeklyReport | null>(null);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
+  const [weeklyError, setWeeklyError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -162,6 +166,18 @@ export function AdminReportsPage() {
       setBackfillError(errorMessage(e));
     } finally {
       setBackfillBusy(false);
+    }
+  };
+
+  const loadWeekly = async () => {
+    setWeeklyBusy(true);
+    setWeeklyError('');
+    try {
+      setWeekly(await api.adminReportWeekly(statsDays));
+    } catch (e: unknown) {
+      setWeeklyError(errorMessage(e));
+    } finally {
+      setWeeklyBusy(false);
     }
   };
 
@@ -331,6 +347,9 @@ export function AdminReportsPage() {
         <div className="report-stats-head">
           <h2>审核统计</h2>
           <div className="actions">
+            <button onClick={() => void loadWeekly()} disabled={weeklyBusy}>
+              {weeklyBusy ? '生成中…' : '生成周报'}
+            </button>
             <button onClick={() => void loadClusters()} disabled={clusterBusy}>
               {clusterBusy ? '聚类中…' : '相似举报聚类'}
             </button>
@@ -348,6 +367,13 @@ export function AdminReportsPage() {
         {backfillNotice && <p className="ok">{backfillNotice}</p>}
         {backfillError && <p className="error">补建议失败：{backfillError}</p>}
         {clusterError && <p className="error">聚类失败：{clusterError}</p>}
+        {weeklyError && <p className="error">周报生成失败：{weeklyError}</p>}
+        {weekly && (
+          <details className="weekly-report" open>
+            <summary>管理员周报（近 {weekly.days} 天，只读汇总）</summary>
+            <pre>{weekly.text}</pre>
+          </details>
+        )}
         {clusters && (
           <details className="cluster-panel" open>
             <summary>相似举报聚类（{clusters.length} 组）</summary>

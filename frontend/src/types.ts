@@ -334,6 +334,13 @@ export interface ReportStatsView {
   topTargets: ReportTopTarget[];
 }
 
+/** 管理员周报汇总（只读文本，管理员自行复制发布）。 */
+export interface ReportWeeklyReport {
+  days: number;
+  text: string;
+  source: string;
+}
+
 export interface ReportView {
   id: number;
   targetType: ReportTargetType;

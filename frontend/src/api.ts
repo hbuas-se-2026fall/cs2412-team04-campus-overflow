@@ -26,6 +26,7 @@ import type {
   ReportStatsView,
   ReportTargetType,
   ReportView,
+  ReportWeeklyReport,
   ReputationProfile,
   Role,
   SearchResult,
@@ -221,6 +222,7 @@ export const api = {
     detail?: string;
   }) => request<{ id: number }>('POST', '/v1/reports', body),
   adminReportStats: (days = 7) => get<ReportStatsView>(`/v1/admin/reports/stats?days=${days}`),
+  adminReportWeekly: (days = 7) => get<ReportWeeklyReport>(`/v1/admin/reports/weekly-report?days=${days}`),
   adminReportClusters: (limit = 100) => get<ReportCluster[]>(`/v1/admin/reports/clusters?limit=${limit}`),
   backfillReportAdvice: (days = 30, limit = 20) =>
     request<{ queued: number }>('POST', '/v1/admin/reports/ai-advice/backfill', { days, limit }),

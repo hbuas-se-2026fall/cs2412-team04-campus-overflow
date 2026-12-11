@@ -70,10 +70,54 @@ public class ReportStatsController {
                 topTargets);
     }
 
+    /**
+     * 管理员周报：基于同一统计口径生成只读文字汇总，管理员可复制后自行发布；
+     * 不自动发送、不改变任何举报状态。AI 关闭时也能稳定生成。
+     */
+    @GetMapping("/api/v1/admin/reports/weekly-report")
+    public WeeklyReportView weeklyReport(@RequestParam(defaultValue = "7") int days) {
+        ReportStatsView stats = stats(days);
+        StringBuilder text = new StringBuilder();
+        text.append("【举报审核周报】统计窗口：近 ").append(stats.days()).append(" 天\n");
+        text.append("共收到举报 ").append(stats.total()).append(" 条：待处理 ")
+                .append(stats.pending()).append("、已处理 ").append(stats.resolved())
+                .append("、已驳回 ").append(stats.dismissed()).append("。\n");
+        if (stats.avgHandlingMinutes() != null) {
+            text.append("平均处理时长：").append(String.format("%.1f", stats.avgHandlingMinutes()))
+                    .append(" 分钟。\n");
+        }
+        if (!stats.reasonStats().isEmpty()) {
+            text.append("原因分布：");
+            for (int i = 0; i < stats.reasonStats().size(); i++) {
+                ReasonStat reason = stats.reasonStats().get(i);
+                if (i > 0) {
+                    text.append("；");
+                }
+                text.append(reason.reason()).append(' ').append(reason.total()).append(" 条")
+                        .append("（处理 ").append(reason.resolved()).append(" / 驳回 ")
+                        .append(reason.dismissed()).append('）');
+            }
+            text.append("。\n");
+        }
+        text.append("AI 建议：成功 ").append(stats.aiReady()).append(" / 失败 ")
+                .append(stats.aiFailed()).append("；管理员采纳 ").append(stats.aiAccepted())
+                .append(" / 推翻 ").append(stats.aiOverridden()).append("。\n");
+        if (!stats.topTargets().isEmpty()) {
+            text.append("被举报最多：");
+            TopTarget top = stats.topTargets().get(0);
+            text.append(top.questionTitle()).append("（").append(top.reportCount()).append(" 条）。\n");
+        }
+        text.append("建议：优先处理高风险和疑似爆发/组织化举报；AI 建议仅作参考，处理结果以人工结论为准。");
+        return new WeeklyReportView(stats.days(), text.toString(), "TEMPLATE");
+    }
+
     public record ReportStatsView(int days, long total, long pending, long resolved, long dismissed,
                                   Map<String, Long> byReason, List<ReasonStat> reasonStats,
                                   Double avgHandlingMinutes, long aiReady, long aiFailed, long aiAccepted,
                                   long aiOverridden, List<TopTarget> topTargets) {
+    }
+
+    public record WeeklyReportView(int days, String text, String source) {
     }
 
     public record ReasonStat(String reason, long total, long resolved, long dismissed) {
