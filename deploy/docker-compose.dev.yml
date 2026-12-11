@@ -76,6 +76,10 @@ services:
       CO_FIELD_KEY: ${CO_FIELD_KEY:-GB7LwwDgcWpslCMsYtIkTbDrzER+IbjJwhtSu7LPz1I=}
       CO_FIELD_MAC_KEY: ${CO_FIELD_MAC_KEY:-ZGV2LW1hYy1rZXktMzItYnl0ZXMtZm9yLWRldi1vayE=}
       COOKIE_SECURE: "false"
+      CO_AI_ENABLED: ${CO_AI_ENABLED:-false}
+      CO_AI_BASE_URL: ${CO_AI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      CO_AI_MODEL: ${CO_AI_MODEL:-glm-4-flash}
+      CO_AI_API_KEY: ${CO_AI_API_KEY:-}
       TZ: UTC
     depends_on:
       mysql: { condition: service_healthy }

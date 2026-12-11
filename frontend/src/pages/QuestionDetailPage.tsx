@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth-context';
 import { BountyDialog } from '../components/BountyDialog';
@@ -10,6 +10,10 @@ import type { Answer, Comment, QuestionDetail } from '../types';
 
 type PageState = 'loading' | 'ok' | 'notfound' | 'forbidden' | 'error';
 
+const AI_POLL_INTERVAL_MS = 3000;
+const AI_POLL_MAX_TICKS = 5;
+const NEW_QUESTION_WINDOW_MS = 20_000;
+
 export function QuestionDetailPage() {
   const { id } = useParams();
   // 审计：/questions/abc 会让 Number(id) 变 NaN，请求打成 /v1/questions/NaN，
@@ -17,10 +21,13 @@ export function QuestionDetailPage() {
   const parsedId = Number(id);
   const questionId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : Number.NaN;
   const navigate = useNavigate();
+  const location = useLocation();
   const { me } = useAuth();
+  const justAsked = Boolean((location.state as { justAsked?: boolean } | null)?.justAsked);
 
   const [q, setQ] = useState<QuestionDetail | null>(null);
   const [state, setState] = useState<PageState>('loading');
+  const [aiPolling, setAiPolling] = useState(false);
   const [related, setRelated] = useState<
     { id: number; title: string; answerCount: number; accepted: boolean; similarity: number }[]
   >([]);
@@ -65,6 +72,49 @@ export function QuestionDetailPage() {
       })
       .catch((e: unknown) => setRelatedError(errorMessage(e)));
   }, [load, questionId, relatedReloadKey]);
+
+  // 新发布的问题若尚未出现 AI 参考回答，在短窗口内静默轮询刷新（不计浏览、不闪烁加载骨架）。
+  const hasAiAnswer = q?.answers.some((a) => a.aiGenerated) ?? false;
+  const qCreatedAt = q?.createdAt;
+  useEffect(() => {
+    if (state !== 'ok' || !Number.isFinite(questionId) || !qCreatedAt || hasAiAnswer) {
+      setAiPolling(false);
+      return;
+    }
+    const ageMs = Date.now() - Date.parse(qCreatedAt);
+    const shouldPoll = justAsked || (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < NEW_QUESTION_WINDOW_MS);
+    if (!shouldPoll) {
+      setAiPolling(false);
+      return;
+    }
+    let cancelled = false;
+    let ticks = 0;
+    setAiPolling(true);
+    const timer = window.setInterval(() => {
+      ticks += 1;
+      api
+        .question(questionId, false)
+        .then((fresh) => {
+          if (cancelled) return;
+          setQ(fresh);
+          if (fresh.answers.some((a) => a.aiGenerated) || ticks >= AI_POLL_MAX_TICKS) {
+            window.clearInterval(timer);
+            setAiPolling(false);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (ticks >= AI_POLL_MAX_TICKS) {
+            window.clearInterval(timer);
+            setAiPolling(false);
+          }
+        });
+    }, AI_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [state, questionId, qCreatedAt, hasAiAnswer, justAsked]);
 
   /** 所有写操作统一走这里：失败时把业务码翻成中文，成功后重新拉一次详情（不计浏览）。 */
   const act = async (fn: () => Promise<unknown>) => {
@@ -241,7 +291,14 @@ export function QuestionDetailPage() {
         )}
 
         <h2>{q.answerCount} 个回答</h2>
-        {q.answers.length === 0 && <p className="muted">还没有回答。第一个回答的人往往能拿到最高票。</p>}
+        {aiPolling && (
+          <p className="ai-pending-notice" role="status">
+            AI 助教正在生成参考解答，页面将自动刷新…
+          </p>
+        )}
+        {q.answers.length === 0 && !aiPolling && (
+          <p className="muted">还没有回答。第一个回答的人往往能拿到最高票。</p>
+        )}
         {sortedAnswers.map((a) => (
           <AnswerBlock
             key={a.id}
@@ -415,7 +472,10 @@ function AnswerBlock({
   };
 
   return (
-    <div className={`post ${accepted ? 'is-accepted' : ''}`} id={`answer-${answer.id}`}>
+    <div
+      className={`post ${accepted ? 'is-accepted' : ''} ${answer.aiGenerated ? 'is-ai-answer' : ''}`}
+      id={`answer-${answer.id}`}
+    >
       <div className="votebox">
         <button
           disabled={!canVote || answer.aiGenerated}
@@ -442,6 +502,12 @@ function AnswerBlock({
       </div>
       <div className="body">
         {accepted && <div className="accepted-banner">✔ 已采纳 · 最佳答案</div>}
+        {answer.aiGenerated && (
+          <div className="ai-answer-banner">
+            <strong>AI 参考回答</strong>
+            <span>由内置智谱 GLM 助教自动生成，仅供参考，请以任课教师或同学验证为准。</span>
+          </div>
+        )}
         {editing ? (
           <>
             <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
