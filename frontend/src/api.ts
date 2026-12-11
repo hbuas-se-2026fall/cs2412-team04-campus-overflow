@@ -6,6 +6,8 @@ import type {
   Bounty,
   Course,
   CourseMember,
+  CourseReportDraft,
+  CourseReportTrend,
   CourseRole,
   LeaderboardEntry,
   PointsMismatch,
@@ -147,6 +149,10 @@ export const api = {
   /** 退出课程（本人）或移除成员（课程教师/管理员）；课程 TEACHER 行由后端 ID-1015 保护 */
   removeCourseMember: (courseId: number, userId: number) =>
     request<void>('DELETE', `/v1/courses/${courseId}/members/${userId}`),
+  courseReportTrends: (courseId: number, days = 30) =>
+    get<CourseReportTrend>(`/v1/courses/${courseId}/report-trends?days=${days}`),
+  courseReportFaqDraft: (courseId: number, days = 30) =>
+    request<CourseReportDraft>('POST', `/v1/courses/${courseId}/report-faq-draft?days=${days}`, {}),
 
   search: (
     q: string,

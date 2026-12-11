@@ -273,6 +273,30 @@ export interface ReportReasonStat {
   dismissed: number;
 }
 
+export interface CourseReportReasonTrend {
+  reason: ReportReason;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+}
+
+export interface CourseReportTrend {
+  days: number;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+  reasons: CourseReportReasonTrend[];
+  topQuestions: { questionId: number; questionTitle: string; reportCount: number }[];
+}
+
+export interface CourseReportDraft {
+  text: string;
+  source: string;
+  model: string;
+}
+
 export interface ReportStatsView {
   days: number;
   total: number;
