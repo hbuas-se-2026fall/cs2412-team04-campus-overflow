@@ -4,12 +4,12 @@ import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
 import com.campusoverflow.qa.domain.AppealStatus;
+import com.campusoverflow.qa.domain.ReportStatus;
 import com.campusoverflow.qa.domain.GuidanceStatus;
 import com.campusoverflow.qa.domain.Report;
 import com.campusoverflow.qa.domain.ReportAppeal;
 import com.campusoverflow.qa.domain.ReportGuidance;
 import com.campusoverflow.qa.domain.ReportRepository;
-import com.campusoverflow.qa.domain.ReportStatus;
 import com.campusoverflow.qa.domain.ReportTargetType;
 import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
@@ -103,6 +103,13 @@ public class ReportRepositoryAdapter implements ReportRepository {
     @Override
     public long countDistinctReportersSince(ReportTargetType targetType, long targetId, java.time.Instant since) {
         return jpa.countDistinctReportersSince(targetType, targetId, since);
+    }
+
+    @Override
+    public java.util.List<Report> findAiAdviceBackfillCandidates(java.time.Instant since, int limit) {
+        return jpa.findBackfillCandidates(since, java.util.List.of(AiAdviceStatus.SKIPPED, AiAdviceStatus.FAILED),
+                        org.springframework.data.domain.PageRequest.of(0, Math.min(100, Math.max(1, limit))))
+                .stream().map(ReportRepositoryAdapter::toDomain).toList();
     }
 
     @Override

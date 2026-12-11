@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   { code: 'AI_ADVICE_FAILED', label: 'AI 建议失败' },
   { code: 'AI_ADVICE_ACCEPTED', label: '采纳 AI 建议' },
   { code: 'AI_ADVICE_OVERRIDDEN', label: '推翻 AI 建议' },
+  { code: 'AI_ADVICE_BACKFILL_QUEUED', label: '排队补 AI 建议' },
   { code: 'GUIDANCE_GENERATED', label: '生成整改建议' },
   { code: 'GUIDANCE_DRAFTED', label: '编辑整改建议' },
   { code: 'GUIDANCE_SENT', label: '发送整改建议' },

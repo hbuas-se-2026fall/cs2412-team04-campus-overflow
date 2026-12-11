@@ -297,6 +297,15 @@ export interface CourseReportDraft {
   model: string;
 }
 
+export interface ReportCluster {
+  reportCount: number;
+  reportIds: number[];
+  questionTitles: string[];
+  reasons: ReportReason[];
+  riskLevel: AiRiskLevel;
+  keywords: string[];
+}
+
 export interface ReportStatsView {
   days: number;
   total: number;

@@ -224,7 +224,7 @@ public class ReportService {
     public void applyAiAdvice(long reportId, AiAdviceCommand cmd) {
         Report report = reports.findById(reportId)
                 .orElseThrow(() -> new NotFoundException("QA-4004", "举报不存在"));
-        if (report.aiAdvice().status() != AiAdviceStatus.PENDING) {
+        if (report.aiAdvice().status() == AiAdviceStatus.READY) {
             return;
         }
         report.applyAiAdvice(cmd.suggestedReason(), cmd.riskLevel(), cmd.confidence(), cmd.summary(),
@@ -239,7 +239,7 @@ public class ReportService {
     public void failAiAdvice(long reportId, String model, String promptVersion, String error) {
         Report report = reports.findById(reportId)
                 .orElseThrow(() -> new NotFoundException("QA-4004", "举报不存在"));
-        if (report.aiAdvice().status() != AiAdviceStatus.PENDING) {
+        if (report.aiAdvice().status() == AiAdviceStatus.READY) {
             return;
         }
         report.failAiAdvice(model, promptVersion, clock.instant());

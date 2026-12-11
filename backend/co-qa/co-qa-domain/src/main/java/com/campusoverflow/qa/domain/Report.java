@@ -127,7 +127,8 @@ public class Report {
      */
     public void applyAiAdvice(ReportReason suggestedReason, AiRiskLevel riskLevel, double confidence,
                               String summary, String evidence, String model, String promptVersion, Instant now) {
-        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+        // 只拒绝覆盖已经展示过的 READY；历史 SKIPPED/FAILED 允许管理员批量补建议。
+        if (aiAdvice.status() == AiAdviceStatus.READY) {
             return;
         }
         if (suggestedReason == null || riskLevel == null) {
@@ -143,7 +144,7 @@ public class Report {
 
     /** AI 建议生成失败；失败只影响建议本身，不改变举报状态。 */
     public void failAiAdvice(String model, String promptVersion, Instant now) {
-        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+        if (aiAdvice.status() == AiAdviceStatus.READY) {
             return;
         }
         this.aiAdvice = AiAdvice.failed(optionalText(model, MAX_MODEL, "QA-1025", "AI 模型"),

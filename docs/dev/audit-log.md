@@ -79,6 +79,7 @@ GET /api/v1/admin/audit?page=1&size=20
 | `AI_ADVICE_FAILED` | AI 建议失败 |
 | `AI_ADVICE_ACCEPTED` | 采纳 AI 建议 |
 | `AI_ADVICE_OVERRIDDEN` | 推翻 AI 建议 |
+| `AI_ADVICE_BACKFILL_QUEUED` | 排队补 AI 建议 |
 | `GUIDANCE_GENERATED` | 生成整改建议 |
 | `GUIDANCE_DRAFTED` | 编辑整改建议 |
 | `GUIDANCE_SENT` | 发送整改建议 |

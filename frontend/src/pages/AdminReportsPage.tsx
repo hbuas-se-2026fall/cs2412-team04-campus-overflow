@@ -7,6 +7,7 @@ import type {
   AiAdviceFeedback,
   AiAdviceView,
   Page,
+  ReportCluster,
   ReportStatsView,
   ReportStatus,
   ReportTargetType,
@@ -104,6 +105,12 @@ export function AdminReportsPage() {
   const [statsDays, setStatsDays] = useState(7);
   const [stats, setStats] = useState<ReportStatsView | null>(null);
   const [statsError, setStatsError] = useState('');
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [backfillNotice, setBackfillNotice] = useState('');
+  const [backfillError, setBackfillError] = useState('');
+  const [clusters, setClusters] = useState<ReportCluster[] | null>(null);
+  const [clusterBusy, setClusterBusy] = useState(false);
+  const [clusterError, setClusterError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -143,6 +150,32 @@ export function AdminReportsPage() {
       active = false;
     };
   }, [statsDays, reloadKey]);
+
+  const backfill = async () => {
+    setBackfillBusy(true);
+    setBackfillNotice('');
+    setBackfillError('');
+    try {
+      const result = await api.backfillReportAdvice(30, 20);
+      setBackfillNotice(`已排队 ${result.queued} 条历史举报补建议`);
+    } catch (e: unknown) {
+      setBackfillError(errorMessage(e));
+    } finally {
+      setBackfillBusy(false);
+    }
+  };
+
+  const loadClusters = async () => {
+    setClusterBusy(true);
+    setClusterError('');
+    try {
+      setClusters(await api.adminReportClusters(100));
+    } catch (e: unknown) {
+      setClusterError(errorMessage(e));
+    } finally {
+      setClusterBusy(false);
+    }
+  };
 
   const switchStatus = (next: StatusFilter) => {
     setStatus(next);
@@ -298,6 +331,12 @@ export function AdminReportsPage() {
         <div className="report-stats-head">
           <h2>审核统计</h2>
           <div className="actions">
+            <button onClick={() => void loadClusters()} disabled={clusterBusy}>
+              {clusterBusy ? '聚类中…' : '相似举报聚类'}
+            </button>
+            <button onClick={() => void backfill()} disabled={backfillBusy}>
+              {backfillBusy ? '排队中…' : '补历史建议'}
+            </button>
             <button className={statsDays === 7 ? 'active' : ''} onClick={() => setStatsDays(7)}>
               近 7 天
             </button>
@@ -306,6 +345,30 @@ export function AdminReportsPage() {
             </button>
           </div>
         </div>
+        {backfillNotice && <p className="ok">{backfillNotice}</p>}
+        {backfillError && <p className="error">补建议失败：{backfillError}</p>}
+        {clusterError && <p className="error">聚类失败：{clusterError}</p>}
+        {clusters && (
+          <details className="cluster-panel" open>
+            <summary>相似举报聚类（{clusters.length} 组）</summary>
+            {clusters.length === 0 ? (
+              <p className="muted">当前待处理举报中没有发现明显的相似组。</p>
+            ) : (
+              <ul>
+                {clusters.map((cluster) => (
+                  <li key={cluster.reportIds.join('-')}>
+                    <b>{cluster.reportCount} 条</b> · {cluster.riskLevel} ·{' '}
+                    {cluster.reasons.map((reason) => REPORT_REASON_LABELS[reason]).join('、')}
+                    <div className="muted">{cluster.questionTitles.slice(0, 3).join(' / ')}</div>
+                    {cluster.keywords.length > 0 && (
+                      <div className="muted">关键词：{cluster.keywords.join('、')}</div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
         {statsError && <p className="muted">统计加载失败：{statsError}</p>}
         {stats && (
           <>
