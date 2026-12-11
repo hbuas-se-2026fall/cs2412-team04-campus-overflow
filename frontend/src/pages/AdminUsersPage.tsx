@@ -239,6 +239,7 @@ function AdminUserRow({
 
   const isSelf = currentUserId === user.id;
   const isDisabled = user.status === 'DISABLED';
+  const isSystem = user.role === 'AI';
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -275,6 +276,8 @@ function AdminUserRow({
           )}
           {isSelf ? (
             <span className="muted">当前账号</span>
+          ) : isSystem ? (
+            <span className="muted">系统账号</span>
           ) : isDisabled ? (
             <span className="muted">已禁用</span>
           ) : (
