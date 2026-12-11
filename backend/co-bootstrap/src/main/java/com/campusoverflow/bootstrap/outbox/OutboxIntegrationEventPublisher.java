@@ -1,11 +1,15 @@
 package com.campusoverflow.bootstrap.outbox;
 
+import com.campusoverflow.bootstrap.ai.QuestionPostedForAiEvent;
+import com.campusoverflow.qa.api.event.QuestionPostedEvent;
 import com.campusoverflow.shared.event.IntegrationEvent;
 import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.util.UtcTime;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,11 +25,19 @@ public class OutboxIntegrationEventPublisher implements IntegrationEventPublishe
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final ApplicationEventPublisher applicationEvents;
 
     public OutboxIntegrationEventPublisher(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+        this(jdbc, mapper, clock, null);
+    }
+
+    @Autowired
+    public OutboxIntegrationEventPublisher(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock,
+                                           ApplicationEventPublisher applicationEvents) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.clock = clock;
+        this.applicationEvents = applicationEvents;
     }
 
     @Override
@@ -40,6 +52,9 @@ public class OutboxIntegrationEventPublisher implements IntegrationEventPublishe
                     """, event.partitionKey(), event.eventId(), event.getClass().getName(),
                     mapper.writeValueAsString(event),
                     UtcTime.toDb(event.occurredAt()), UtcTime.toDb(clock.instant()));
+            if (applicationEvents != null && event instanceof QuestionPostedEvent qpe) {
+                applicationEvents.publishEvent(new QuestionPostedForAiEvent(qpe));
+            }
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("事件序列化失败: " + event.getClass().getSimpleName(), e);
         }
