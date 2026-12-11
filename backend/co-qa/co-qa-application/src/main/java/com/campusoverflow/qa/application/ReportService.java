@@ -8,10 +8,13 @@ import com.campusoverflow.qa.api.event.ReportGuidanceSentEvent;
 import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.qa.application.command.AiAdviceCommand;
 import com.campusoverflow.qa.application.command.CreateReportCommand;
+import com.campusoverflow.qa.application.command.GuidanceDraft;
+import com.campusoverflow.qa.application.command.ReportGuidanceGenerator;
 import com.campusoverflow.qa.application.query.AiAdviceView;
 import com.campusoverflow.qa.application.query.AppealContextView;
 import com.campusoverflow.qa.application.query.AppealView;
 import com.campusoverflow.qa.application.query.GuidanceView;
+import com.campusoverflow.qa.application.query.ReportPrecheckView;
 import com.campusoverflow.qa.application.query.ReportView;
 import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
@@ -70,11 +73,12 @@ public class ReportService {
     private final IdentityApi identity;
     private final AuditTrail audit;
     private final IntegrationEventPublisher events;
+    private final ReportGuidanceGenerator guidanceGenerator;
     private final Clock clock;
 
     public ReportService(QuestionRepository questions, AnswerRepository answers, CommentRepository comments,
                          ReportRepository reports, IdentityApi identity, AuditTrail audit,
-                         IntegrationEventPublisher events, Clock clock) {
+                         IntegrationEventPublisher events, ReportGuidanceGenerator guidanceGenerator, Clock clock) {
         this.questions = questions;
         this.answers = answers;
         this.comments = comments;
@@ -82,7 +86,15 @@ public class ReportService {
         this.identity = identity;
         this.audit = audit;
         this.events = events;
+        this.guidanceGenerator = guidanceGenerator;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public ReportPrecheckView precheck(Actor actor, ReportTargetType targetType, long targetId) {
+        resolveTarget(actor, targetType, targetId);
+        return new ReportPrecheckView(reports.existsPending(actor.userId(), targetType, targetId),
+                reports.countPendingByTarget(targetType, targetId));
     }
 
     @Transactional
@@ -222,21 +234,17 @@ public class ReportService {
                 note == null || note.isBlank() ? null : note.strip());
     }
 
-    /** 生成整改建议草稿；真正的 AI 文本可由 bootstrap 替换，这里保留可直接验收的模板回退。 */
+    /** 生成整改建议草稿；优先 AI，失败时回退模板，管理员仍需编辑确认后发送。 */
     @Transactional
     public void generateGuidanceDraft(Actor actor, long reportId) {
         requireAdmin(actor);
         Report report = loadReport(reportId);
-        String text = switch (report.reason()) {
-            case SPAM -> "你的内容可能包含广告或推广信息。请删除外部链接、联系方式或推广话术，"
-                    + "保留与问题本身相关的说明。";
-            case ABUSE -> "你的内容可能包含攻击性表达。请改为针对问题本身的中性讨论，避免针对个人。";
-            case OFF_TOPIC -> "你的内容可能与当前问题或课程无关。请补充与问题直接相关的信息，或移到合适的讨论位置。";
-            case OTHER -> "管理员认为你的内容可能需要调整。请结合原问题补充依据或修改表述；如有异议可提交申诉。";
-        };
-        report.applyGuidanceDraft(text, "TEMPLATE", "RULE_V1", "guidance-template-v1", clock.instant());
+        GuidanceDraft draft = guidanceGenerator.generate(report);
+        report.applyGuidanceDraft(draft.text(), draft.source(), draft.model(), draft.promptVersion(),
+                clock.instant());
         reports.save(report);
-        audit.record("GUIDANCE_GENERATED", actor.userId(), "REPORT", String.valueOf(reportId), null);
+        audit.record("GUIDANCE_GENERATED", actor.userId(), "REPORT", String.valueOf(reportId),
+                "source=" + draft.source());
     }
 
     /** 管理员编辑草稿；发送前必须显式调用 sendGuidance。 */

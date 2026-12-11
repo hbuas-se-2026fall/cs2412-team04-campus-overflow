@@ -3,6 +3,7 @@ package com.campusoverflow.qa.interfaces;
 import com.campusoverflow.qa.application.ReportService;
 import com.campusoverflow.qa.application.command.CreateReportCommand;
 import com.campusoverflow.qa.application.query.AppealContextView;
+import com.campusoverflow.qa.application.query.ReportPrecheckView;
 import com.campusoverflow.qa.application.query.ReportView;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.ReportReason;
@@ -47,6 +48,14 @@ public class ReportController {
         long id = reports.create(actor,
                 new CreateReportCommand(req.targetType(), req.targetId(), req.reason(), req.detail()));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
+    }
+
+    @Operation(summary = "举报提交前检查：是否已举报、同内容待处理数量")
+    @GetMapping("/api/v1/reports/precheck")
+    public ReportPrecheckView precheck(@Parameter(hidden = true) Actor actor,
+                                       @RequestParam ReportTargetType targetType,
+                                       @RequestParam @Positive long targetId) {
+        return reports.precheck(actor, targetType, targetId);
     }
 
     @Operation(summary = "管理员举报队列（按状态筛选）")

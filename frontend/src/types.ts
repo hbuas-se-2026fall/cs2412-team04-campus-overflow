@@ -255,6 +255,11 @@ export interface AiAdviceView {
 }
 
 /** 管理端举报队列视图（后端 ReportView） */
+export interface ReportPrecheck {
+  alreadyPending: boolean;
+  sameTargetPendingCount: number;
+}
+
 export interface ReportView {
   id: number;
   targetType: ReportTargetType;

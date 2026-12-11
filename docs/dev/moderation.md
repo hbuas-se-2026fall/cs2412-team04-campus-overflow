@@ -81,7 +81,22 @@ PENDING ──RESOLVE──> RESOLVED
 
 3A 的本地规则只是链路占位；3B 再接真实智谱模型、AI 回答专项审查和被举报人整改建议。
 
-## 9. 已知限制
+## 9. 整改建议与申诉（第 3 批 B）
+
+- 管理员对 **RESOLVED** 举报可生成整改建议草稿（优先 AI，失败回退模板），编辑并显式发送；发送后给被举报人站内通知，不暴露举报人；
+- 被举报对象是 AI 助教（`-100`）时只生成管理员可见的 `INTERNAL` 维护单，不发送给普通用户；
+- 被举报人通过通知链接 `/appeals/{reportId}` 查看处理结论和整改建议，可提交一次申诉/修改后复核；
+- 管理员可维持或推翻申诉，结果通知被举报人并写入审计；
+- 接口：
+  - `POST /api/v1/admin/reports/{id}/guidance/generate`
+  - `PUT /api/v1/admin/reports/{id}/guidance`
+  - `POST /api/v1/admin/reports/{id}/guidance/send`
+  - `GET /api/v1/reports/{id}/appeal`
+  - `POST /api/v1/reports/{id}/appeals`
+  - `POST /api/v1/admin/reports/{id}/appeal/handle`
+- AI 不自动发送整改建议；发送动作必须由管理员显式触发。
+
+## 10. 已知限制
 
 - 内容隐藏/删除、举报统计、申诉不在本批。
 - 防重复依赖应用层检查；极端并发双击仍可能产生两条 PENDING，后续可加数据库部分唯一约束。

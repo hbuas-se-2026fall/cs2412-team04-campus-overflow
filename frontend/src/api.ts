@@ -18,6 +18,7 @@ import type {
   QuestionSummary,
   ReportReason,
   ReportStatus,
+  ReportPrecheck,
   ReportTargetType,
   ReportView,
   ReputationProfile,
@@ -198,6 +199,9 @@ export const api = {
   readOne: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
   readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
 
+  /** 举报提交前检查：是否已举报、同内容待处理数量。 */
+  precheckReport: (targetType: ReportTargetType, targetId: number) =>
+    get<ReportPrecheck>(`/v1/reports/precheck?targetType=${targetType}&targetId=${targetId}`),
   /** 举报问题/回答/评论；后端限制同一举报人同一内容只能有一条待处理举报。 */
   createReport: (body: {
     targetType: ReportTargetType;

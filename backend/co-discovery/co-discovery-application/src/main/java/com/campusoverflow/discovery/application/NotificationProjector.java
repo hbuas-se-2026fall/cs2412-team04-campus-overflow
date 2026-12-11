@@ -127,7 +127,8 @@ public class NotificationProjector {
     @Transactional
     public void on(ReportHandledEvent e) {
         boolean resolved = "RESOLVED".equals(e.status());
-        String title = (resolved ? "你的举报已处理：" : "你的举报未通过审核：") + e.questionTitle();
+        String note = e.resolution() == null || e.resolution().isBlank() ? "" : "（" + e.resolution() + "）";
+        String title = (resolved ? "你的举报已处理：" : "你的举报未通过审核：") + e.questionTitle() + note;
         notify(e.reporterId(), NotificationType.REPORT_HANDLED, title,
                 "/notifications", e.eventId(), e.occurredAt());
     }
