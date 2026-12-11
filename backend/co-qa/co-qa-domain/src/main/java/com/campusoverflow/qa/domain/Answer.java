@@ -84,6 +84,14 @@ public class Answer {
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 
+    /** 投票前置校验：已删除和 AI 助教回答都不参与投票（与前端禁用按钮保持一致）。 */
+    public void ensureVotable() {
+        ensureNotDeleted();
+        if (aiGenerated) {
+            throw new BusinessRuleException("QA-1022", "AI 助教回答不参与投票");
+        }
+    }
+
     /** 教师认证：课程教师/助教为优质回答打上“教师认证”标记。AI 助教回答不参与认证。 */
     public void endorse(Actor actor, boolean actorManagesCourse) {
         ensureNotDeleted();
