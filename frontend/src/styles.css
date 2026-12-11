@@ -1230,6 +1230,16 @@ article h1 {
   gap: 10px;
   margin-top: 8px;
 }
+.sort-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.sort-toggle button.active {
+  border-color: var(--brand);
+  color: var(--brand);
+}
 .inline-label {
   display: inline-flex;
   align-items: center;

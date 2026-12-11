@@ -63,8 +63,12 @@ public class ReportController {
     public PageResult<ReportView> list(@Parameter(hidden = true) Actor actor,
                                        @RequestParam(required = false) ReportStatus status,
                                        @RequestParam(defaultValue = "1") int page,
-                                       @RequestParam(defaultValue = "20") int size) {
-        return reports.list(actor, status, new PageRequest(page, size));
+                                       @RequestParam(defaultValue = "20") int size,
+                                       @RequestParam(defaultValue = "time") String sort) {
+        PageRequest pageRequest = new PageRequest(page, size);
+        return "priority".equalsIgnoreCase(sort)
+                ? reports.listByPriority(actor, pageRequest)
+                : reports.list(actor, status, pageRequest);
     }
 
     @Operation(summary = "管理员处理举报：RESOLVE 或 DISMISS")

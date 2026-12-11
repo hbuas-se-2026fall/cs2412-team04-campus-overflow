@@ -212,9 +212,10 @@ export const api = {
   }) => request<{ id: number }>('POST', '/v1/reports', body),
   adminReportStats: (days = 7) => get<ReportStatsView>(`/v1/admin/reports/stats?days=${days}`),
   /** 管理员举报队列；status 省略表示全部。 */
-  adminReports: (page = 1, size = 20, status?: ReportStatus) => {
+  adminReports: (page = 1, size = 20, status?: ReportStatus, sort: 'time' | 'priority' = 'time') => {
     const search = new URLSearchParams({ page: String(page), size: String(size) });
     if (status) search.set('status', status);
+    if (sort !== 'time') search.set('sort', sort);
     return get<Page<ReportView>>(`/v1/admin/reports?${search}`);
   },
   /** 管理员处理/驳回举报；decision 与后端 ReportController 一致。 */

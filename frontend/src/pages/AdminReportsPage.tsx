@@ -80,6 +80,7 @@ function when(value: string | null): string {
  */
 export function AdminReportsPage() {
   const [status, setStatus] = useState<StatusFilter>('PENDING');
+  const [sort, setSort] = useState<'time' | 'priority'>('time');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<ReportView> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,7 +110,7 @@ export function AdminReportsPage() {
     setLoading(true);
     setError('');
     api
-      .adminReports(page, PAGE_SIZE, status || undefined)
+      .adminReports(page, PAGE_SIZE, status || undefined, sort)
       .then((result) => {
         if (active) setData(result);
       })
@@ -125,7 +126,7 @@ export function AdminReportsPage() {
     return () => {
       active = false;
     };
-  }, [page, status, reloadKey]);
+  }, [page, status, sort, reloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -145,6 +146,7 @@ export function AdminReportsPage() {
 
   const switchStatus = (next: StatusFilter) => {
     setStatus(next);
+    if (next !== 'PENDING') setSort('time');
     setPage(1);
     setNotice('');
   };
@@ -336,9 +338,10 @@ export function AdminReportsPage() {
               <span>
                 采纳 {stats.aiAccepted} / 推翻 {stats.aiOverridden}
               </span>
-              {Object.entries(stats.byReason).map(([reason, count]) => (
-                <span key={reason}>
-                  {REPORT_REASON_LABELS[reason as keyof typeof REPORT_REASON_LABELS] ?? reason} {count}
+              {stats.reasonStats.map((item) => (
+                <span key={item.reason}>
+                  {REPORT_REASON_LABELS[item.reason as keyof typeof REPORT_REASON_LABELS] ?? item.reason}{' '}
+                  {item.total}（处理 {item.resolved} / 驳回 {item.dismissed}）
                 </span>
               ))}
             </div>
@@ -370,6 +373,18 @@ export function AdminReportsPage() {
           </button>
         ))}
       </div>
+
+      {status === 'PENDING' && (
+        <div className="sort-toggle">
+          <span className="muted">排序：</span>
+          <button className={sort === 'time' ? 'active' : ''} onClick={() => setSort('time')}>
+            时间
+          </button>
+          <button className={sort === 'priority' ? 'active' : ''} onClick={() => setSort('priority')}>
+            优先级
+          </button>
+        </div>
+      )}
 
       {notice && <p className="ok">{notice}</p>}
       {actionError && <p className="error">操作失败：{actionError}</p>}

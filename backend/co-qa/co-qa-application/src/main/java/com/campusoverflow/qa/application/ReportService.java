@@ -49,6 +49,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -127,8 +128,28 @@ public class ReportService {
     public PageResult<ReportView> list(Actor actor, ReportStatus status, PageRequest page) {
         requireAdmin(actor);
         PageResult<Report> result = reports.findPage(status, page);
+        return new PageResult<>(toViews(result.items()), result.total(), result.page(), result.size());
+    }
+
+    /**
+     * 按优先级排序待处理举报。当前实现最多扫描 200 条 PENDING 后内存排序，
+     * 超过上限的部分通过队列分页/筛选处理；避免为演示项目引入额外索引/物化列。
+     */
+    @Transactional(readOnly = true)
+    public PageResult<ReportView> listByPriority(Actor actor, PageRequest page) {
+        requireAdmin(actor);
+        PageResult<Report> result = reports.findPage(ReportStatus.PENDING, new PageRequest(1, 200));
+        List<ReportView> views = new ArrayList<>(toViews(result.items()));
+        views.sort(Comparator.comparingInt(ReportView::priorityScore).reversed()
+                .thenComparing(ReportView::createdAt, Comparator.reverseOrder()));
+        int from = Math.min((page.page() - 1) * page.size(), views.size());
+        int to = Math.min(from + page.size(), views.size());
+        return new PageResult<>(views.subList(from, to), result.total(), page.page(), page.size());
+    }
+
+    private List<ReportView> toViews(List<Report> items) {
         Set<Long> userIds = new HashSet<>();
-        for (Report report : result.items()) {
+        for (Report report : items) {
             userIds.add(report.reporterId());
             userIds.add(report.targetAuthorId());
             if (report.handledBy() != null) {
@@ -148,7 +169,8 @@ public class ReportService {
         Map<String, ContentState> contentStates = new HashMap<>();
         Map<String, RiskCounts> riskCountCache = new HashMap<>();
         Instant recentSince = clock.instant().minus(Duration.ofMinutes(10));
-        return result.map(report -> {
+        List<ReportView> views = new ArrayList<>();
+        for (Report report : items) {
             AiAdvice advice = report.aiAdvice();
             Long feedbackBy = advice.feedbackBy();
             AiAdviceView adviceView = new AiAdviceView(advice.status(), advice.suggestedReason(),
@@ -169,15 +191,16 @@ public class ReportService {
             AppealView appealView = new AppealView(appeal.status(), appeal.reason(), appeal.requestedAt(),
                     appeal.decidedBy(), appeal.decidedBy() == null ? null : name(users, appeal.decidedBy()),
                     appeal.decidedAt(), appeal.decisionNote());
-            return new ReportView(report.id(), report.targetType(), report.targetId(),
+            views.add(new ReportView(report.id(), report.targetType(), report.targetId(),
                     report.questionId(), report.questionTitle(), report.reporterId(),
                     name(users, report.reporterId()), report.targetAuthorId(),
                     name(users, report.targetAuthorId()), report.reason(), report.detail(),
                     report.status(), report.createdAt(), report.handledBy(),
                     report.handledBy() == null ? null : name(users, report.handledBy()), report.handledAt(),
                     report.resolution(), report.contentExcerpt(), state.changed(), state.currentExcerpt(),
-                    priority, counts.pending(), counts.recent(), signals, adviceView, guidanceView, appealView);
-        });
+                    priority, counts.pending(), counts.recent(), signals, adviceView, guidanceView, appealView));
+        }
+        return views;
     }
 
     @Transactional

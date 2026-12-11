@@ -48,6 +48,15 @@ public class ReportStatsController {
         jdbc.query("SELECT reason, COUNT(*) AS n FROM qa_report WHERE created_at >= ? GROUP BY reason ORDER BY n DESC",
                 rs -> { byReason.put(rs.getString("reason"), rs.getLong("n")); }, since);
 
+        List<ReasonStat> reasonStats = jdbc.query("""
+                SELECT reason, COUNT(*) AS n,
+                       COALESCE(SUM(status = 'RESOLVED'), 0) AS resolved,
+                       COALESCE(SUM(status = 'DISMISSED'), 0) AS dismissed
+                FROM qa_report WHERE created_at >= ?
+                GROUP BY reason ORDER BY n DESC
+                """, (rs, rowNum) -> new ReasonStat(rs.getString("reason"), rs.getLong("n"),
+                rs.getLong("resolved"), rs.getLong("dismissed")), since);
+
         List<TopTarget> topTargets = jdbc.query("""
                 SELECT question_id, MAX(question_title) AS title, COUNT(*) AS n
                 FROM qa_report WHERE created_at >= ?
@@ -57,13 +66,17 @@ public class ReportStatsController {
 
         Counts c = counts == null ? new Counts(0, 0, 0, 0, 0, 0, 0, 0, null) : counts;
         return new ReportStatsView(window, c.total(), c.pending(), c.resolved(), c.dismissed(), byReason,
-                c.avgMinutes(), c.aiReady(), c.aiFailed(), c.aiAccepted(), c.aiOverridden(), topTargets);
+                reasonStats, c.avgMinutes(), c.aiReady(), c.aiFailed(), c.aiAccepted(), c.aiOverridden(),
+                topTargets);
     }
 
     public record ReportStatsView(int days, long total, long pending, long resolved, long dismissed,
-                                  Map<String, Long> byReason, Double avgHandlingMinutes, long aiReady,
-                                  long aiFailed, long aiAccepted, long aiOverridden,
-                                  List<TopTarget> topTargets) {
+                                  Map<String, Long> byReason, List<ReasonStat> reasonStats,
+                                  Double avgHandlingMinutes, long aiReady, long aiFailed, long aiAccepted,
+                                  long aiOverridden, List<TopTarget> topTargets) {
+    }
+
+    public record ReasonStat(String reason, long total, long resolved, long dismissed) {
     }
 
     public record TopTarget(long questionId, String questionTitle, long reportCount) {

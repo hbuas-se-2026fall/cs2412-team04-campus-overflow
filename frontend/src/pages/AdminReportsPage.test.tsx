@@ -62,6 +62,7 @@ describe('AdminReportsPage 举报审核台', () => {
       resolved: 0,
       dismissed: 0,
       byReason: {},
+      reasonStats: [],
       avgHandlingMinutes: null,
       aiReady: 0,
       aiFailed: 0,
@@ -140,7 +141,7 @@ describe('AdminReportsPage 举报审核台', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '已处理' }));
 
-    await waitFor(() => expect(api.adminReports).toHaveBeenCalledWith(1, 20, 'RESOLVED'));
+    await waitFor(() => expect(api.adminReports).toHaveBeenCalledWith(1, 20, 'RESOLVED', 'time'));
   });
 
   it('加载失败显示重试', async () => {

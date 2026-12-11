@@ -266,6 +266,13 @@ export interface ReportTopTarget {
   reportCount: number;
 }
 
+export interface ReportReasonStat {
+  reason: string;
+  total: number;
+  resolved: number;
+  dismissed: number;
+}
+
 export interface ReportStatsView {
   days: number;
   total: number;
@@ -273,6 +280,7 @@ export interface ReportStatsView {
   resolved: number;
   dismissed: number;
   byReason: Record<string, number>;
+  reasonStats: ReportReasonStat[];
   avgHandlingMinutes: number | null;
   aiReady: number;
   aiFailed: number;
