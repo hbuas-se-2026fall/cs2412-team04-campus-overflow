@@ -57,7 +57,8 @@ public class Report {
                               Instant now) {
         Guard.requireNonNull(targetType, "QA-1024", "举报对象类型");
         Guard.requireNonNull(reason, "QA-1024", "举报原因");
-        if (targetId <= 0 || questionId <= 0 || reporterId <= 0 || targetAuthorId <= 0) {
+        // targetAuthorId 可能是 AI 助教的系统负 ID（-100），不能按普通用户正 ID 校验。
+        if (targetId <= 0 || questionId <= 0 || reporterId <= 0 || targetAuthorId == 0) {
             throw new BusinessRuleException("QA-1024", "举报对象不合法");
         }
         String title = Guard.requireText(questionTitle, 1, 150, "QA-1024", "问题标题");

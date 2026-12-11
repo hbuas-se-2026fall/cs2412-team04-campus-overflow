@@ -19,6 +19,7 @@ import { CourseManagePage } from './pages/courses/CourseManagePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
 
 function Header() {
   const { me, logout } = useAuth();
@@ -162,6 +163,14 @@ export function App() {
               element={
                 <RequireAdmin>
                   <AdminAuditPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <RequireAdmin>
+                  <AdminReportsPage />
                 </RequireAdmin>
               }
             />

@@ -28,6 +28,15 @@ class ReportTest {
     }
 
     @Test
+    void aiSystemAccountCanBeReportedAsTargetAuthor() {
+        Report report = Report.open(ReportTargetType.ANSWER, 9, 7, "问题标题足够长",
+                2, -100, ReportReason.ABUSE, null, NOW);
+
+        assertThat(report.targetAuthorId()).isEqualTo(-100);
+        assertThat(report.status()).isEqualTo(ReportStatus.PENDING);
+    }
+
+    @Test
     void adminCanResolveOrDismissOnlyOnce() {
         Report report = Report.open(ReportTargetType.QUESTION, 7, 7, "问题标题足够长",
                 2, 3, ReportReason.ABUSE, null, NOW);

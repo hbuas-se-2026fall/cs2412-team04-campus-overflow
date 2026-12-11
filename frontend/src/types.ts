@@ -187,6 +187,31 @@ export interface Bounty {
   answerId?: number | null;
 }
 
+export type ReportTargetType = 'QUESTION' | 'ANSWER' | 'COMMENT';
+export type ReportReason = 'SPAM' | 'ABUSE' | 'OFF_TOPIC' | 'OTHER';
+export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
+
+/** 管理端举报队列视图（后端 ReportView） */
+export interface ReportView {
+  id: number;
+  targetType: ReportTargetType;
+  targetId: number;
+  questionId: number;
+  questionTitle: string;
+  reporterId: number;
+  reporterName: string;
+  targetAuthorId: number;
+  targetAuthorName: string;
+  reason: ReportReason;
+  detail: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  handledBy: number | null;
+  handledByName: string | null;
+  handledAt: string | null;
+  resolution: string | null;
+}
+
 /** 管理端对账结果：声誉账户值 vs 账本求和（后端 ReconciliationService.Mismatch） */
 export interface ReconcileMismatch {
   userId: number;
