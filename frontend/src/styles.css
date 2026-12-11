@@ -1168,6 +1168,19 @@ article h1 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.risk-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.risk-signal {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #991b1b;
+  background: #fee2e2;
+  font-size: 12px;
+}
 .inline-label {
   display: inline-flex;
   align-items: center;

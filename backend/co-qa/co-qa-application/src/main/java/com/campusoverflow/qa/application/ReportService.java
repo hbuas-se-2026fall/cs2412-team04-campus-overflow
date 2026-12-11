@@ -11,6 +11,7 @@ import com.campusoverflow.qa.application.query.ReportView;
 import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
+import com.campusoverflow.qa.domain.AiRiskLevel;
 import com.campusoverflow.qa.domain.Answer;
 import com.campusoverflow.qa.domain.AnswerRepository;
 import com.campusoverflow.qa.domain.Comment;
@@ -36,10 +37,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -113,6 +117,8 @@ public class ReportService {
         }
         Map<Long, UserSummary> users = userIds.isEmpty() ? Map.of() : identity.findUsers(userIds);
         Map<String, ContentState> contentStates = new HashMap<>();
+        Map<String, RiskCounts> riskCountCache = new HashMap<>();
+        Instant recentSince = clock.instant().minus(Duration.ofMinutes(10));
         return result.map(report -> {
             AiAdvice advice = report.aiAdvice();
             Long feedbackBy = advice.feedbackBy();
@@ -122,6 +128,9 @@ public class ReportService {
                     feedbackBy == null ? null : name(users, feedbackBy), advice.feedbackAt(),
                     advice.feedbackNote());
             ContentState state = contentState(report, contentStates);
+            RiskCounts counts = riskCounts(report, recentSince, riskCountCache);
+            List<String> signals = riskSignals(counts);
+            int priority = priorityScore(advice, counts, state.changed());
             return new ReportView(report.id(), report.targetType(), report.targetId(),
                     report.questionId(), report.questionTitle(), report.reporterId(),
                     name(users, report.reporterId()), report.targetAuthorId(),
@@ -129,7 +138,7 @@ public class ReportService {
                     report.status(), report.createdAt(), report.handledBy(),
                     report.handledBy() == null ? null : name(users, report.handledBy()), report.handledAt(),
                     report.resolution(), report.contentExcerpt(), state.changed(), state.currentExcerpt(),
-                    adviceView);
+                    priority, counts.pending(), counts.recent(), signals, adviceView);
         });
     }
 
@@ -329,6 +338,56 @@ public class ReportService {
                     .map(ReportService::commentContent)
                     .orElse(null);
         };
+    }
+
+    private RiskCounts riskCounts(Report report, Instant since, Map<String, RiskCounts> cache) {
+        String key = report.targetType() + ":" + report.targetId();
+        RiskCounts cached = cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        RiskCounts counts = new RiskCounts(
+                reports.countPendingByTarget(report.targetType(), report.targetId()),
+                reports.countSinceByTarget(report.targetType(), report.targetId(), since),
+                reports.countDistinctReportersSince(report.targetType(), report.targetId(), since));
+        cache.put(key, counts);
+        return counts;
+    }
+
+    private static List<String> riskSignals(RiskCounts counts) {
+        List<String> signals = new ArrayList<>();
+        if (counts.pending() > 1) {
+            signals.add("同内容 " + counts.pending() + " 条待处理");
+        }
+        if (counts.recent() >= 5) {
+            signals.add("10 分钟内 " + counts.recent() + " 条举报");
+        }
+        if (counts.recent() >= 5 && counts.distinctReporters() >= 3) {
+            signals.add("可能是组织化举报");
+        }
+        return signals;
+    }
+
+    private static int priorityScore(AiAdvice advice, RiskCounts counts, boolean contentChanged) {
+        int risk = switch (advice.riskLevel() == null ? AiRiskLevel.LOW : advice.riskLevel()) {
+            case HIGH -> 300;
+            case MEDIUM -> 200;
+            case LOW -> 100;
+        };
+        int score = risk + (int) Math.min(counts.pending(), 10) * 5;
+        if (counts.recent() >= 5) {
+            score += 50;
+        }
+        if (counts.recent() >= 5 && counts.distinctReporters() >= 3) {
+            score += 30;
+        }
+        if (contentChanged) {
+            score += 20;
+        }
+        return score;
+    }
+
+    private record RiskCounts(long pending, long recent, long distinctReporters) {
     }
 
     private record ContentState(boolean changed, String currentExcerpt) {

@@ -70,6 +70,21 @@ public class ReportRepositoryAdapter implements ReportRepository {
     }
 
     @Override
+    public long countPendingByTarget(ReportTargetType targetType, long targetId) {
+        return jpa.countByTargetTypeAndTargetIdAndStatus(targetType, targetId, ReportStatus.PENDING);
+    }
+
+    @Override
+    public long countSinceByTarget(ReportTargetType targetType, long targetId, java.time.Instant since) {
+        return jpa.countByTargetTypeAndTargetIdAndCreatedAtAfter(targetType, targetId, since);
+    }
+
+    @Override
+    public long countDistinctReportersSince(ReportTargetType targetType, long targetId, java.time.Instant since) {
+        return jpa.countDistinctReportersSince(targetType, targetId, since);
+    }
+
+    @Override
     public PageResult<Report> findPage(ReportStatus status, PageRequest page) {
         Pageable pageable = org.springframework.data.domain.PageRequest.of(page.page() - 1, page.size(),
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));

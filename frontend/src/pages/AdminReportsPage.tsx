@@ -231,6 +231,18 @@ export function AdminReportsPage() {
                         </div>
                       )}
                       {report.contentChanged && <div className="warn">被举报内容在举报后已修改</div>}
+                      {(report.riskSignals?.length ?? 0) > 0 && (
+                        <div className="risk-signals">
+                          {report.riskSignals?.map((signal) => (
+                            <span className="risk-signal" key={signal}>
+                              {signal}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {(report.priorityScore ?? 0) > 0 && (
+                        <div className="muted">优先级 {report.priorityScore}</div>
+                      )}
                     </td>
                     <td>{report.reporterName}</td>
                     <td>{report.targetAuthorName}</td>

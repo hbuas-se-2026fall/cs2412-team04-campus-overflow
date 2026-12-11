@@ -234,6 +234,10 @@ export interface ReportView {
   contentExcerpt?: string | null;
   contentChanged?: boolean;
   currentContentExcerpt?: string | null;
+  priorityScore?: number;
+  sameTargetPendingCount?: number;
+  recentReportCount?: number;
+  riskSignals?: string[];
   aiAdvice?: AiAdviceView | null;
 }
 
