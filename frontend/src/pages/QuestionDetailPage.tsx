@@ -11,9 +11,9 @@ import type { Answer, Comment, QuestionDetail } from '../types';
 
 type PageState = 'loading' | 'ok' | 'notfound' | 'forbidden' | 'error';
 
-const AI_POLL_INTERVAL_MS = 3000;
-const AI_POLL_MAX_TICKS = 5;
-const NEW_QUESTION_WINDOW_MS = 20_000;
+const AI_POLL_INTERVAL_MS = 2500;
+const AI_POLL_MAX_TICKS = 16;
+const NEW_QUESTION_WINDOW_MS = 45_000;
 
 export function QuestionDetailPage() {
   const { id } = useParams();
@@ -117,12 +117,14 @@ export function QuestionDetailPage() {
     };
   }, [state, questionId, qCreatedAt, hasAiAnswer, justAsked]);
 
-  /** 所有写操作统一走这里：失败时把业务码翻成中文，成功后重新拉一次详情（不计浏览）。 */
-  const act = async (fn: () => Promise<unknown>) => {
+  /** 所有写操作统一走这里：失败时把业务码翻成中文，成功后默认重新拉一次详情（不计浏览）。 */
+  const act = async (fn: () => Promise<unknown>, reloadAfter = true) => {
     setError('');
     try {
       await fn();
-      load(false);
+      if (reloadAfter) {
+        load(false);
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -257,7 +259,7 @@ export function QuestionDetailPage() {
                         void act(async () => {
                           await api.deleteQuestion(q.id);
                           navigate('/');
-                        });
+                        }, false);
                       }}
                     >
                       删除问题

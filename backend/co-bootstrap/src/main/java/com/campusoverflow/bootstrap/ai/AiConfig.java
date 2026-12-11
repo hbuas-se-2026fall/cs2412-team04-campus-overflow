@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.web.client.RestClient;
 
 /** AI 自动回答装配配置：注册独立有界异步线程池与智谱 GLM 客户端。 */
 @Configuration
@@ -34,8 +33,7 @@ public class AiConfig {
     }
 
     @Bean
-    public AiChatClient aiChatClient(AiProperties properties, RestClient.Builder restClientBuilder,
-                                     ObjectMapper mapper) {
-        return new ZhipuGlmClient(properties, restClientBuilder, mapper);
+    public AiChatClient aiChatClient(AiProperties properties, ObjectMapper mapper) {
+        return new ZhipuGlmClient(properties, mapper);
     }
 }

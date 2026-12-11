@@ -14,8 +14,8 @@ public class AiProperties {
     private String baseUrl = "https://open.bigmodel.cn/api/paas/v4";
     private String apiKey = "";
     private String model = "glm-4-flash";
-    private int timeoutMs = 15000;
-    private int maxTokens = 800;
+    private int timeoutMs = 45000;
+    private int maxTokens = 450;
     private String botUsername = "ai_assistant";
     private int ragTopK = 3;
 

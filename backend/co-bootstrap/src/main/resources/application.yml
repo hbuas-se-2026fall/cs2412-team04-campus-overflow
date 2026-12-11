@@ -117,8 +117,8 @@ co:
     base-url: ${CO_AI_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
     api-key: ${CO_AI_API_KEY:}        # 仅通过环境变量注入，禁止硬编码进仓库
     model: ${CO_AI_MODEL:glm-4-flash}
-    timeout-ms: ${CO_AI_TIMEOUT_MS:15000}
-    max-tokens: ${CO_AI_MAX_TOKENS:800}
+    timeout-ms: ${CO_AI_TIMEOUT_MS:45000}
+    max-tokens: ${CO_AI_MAX_TOKENS:450}
     bot-username: ${CO_AI_BOT_USERNAME:ai_assistant}
     rag-top-k: ${CO_AI_RAG_TOP_K:3}
 
