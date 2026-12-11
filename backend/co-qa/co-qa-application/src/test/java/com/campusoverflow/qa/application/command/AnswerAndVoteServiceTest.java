@@ -189,6 +189,17 @@ class AnswerAndVoteServiceTest {
     }
 
     @Test
+    @DisplayName("AI 助教回答即使直接调接口也不能投票")
+    void aiAnswerCannotBeVoted() {
+        long aiAnswerId = answerService.submitAiAnswer(questionId, "AI 助教自动生成的解答内容足够长。");
+
+        assertThatThrownBy(() -> voteService.cast(hong, TargetType.ANSWER, aiAnswerId, 1))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("QA-1022"));
+        assertThat(events.ofType(VoteCastEvent.class)).isEmpty();
+    }
+
+    @Test
     @DisplayName("不能给自己的内容投票")
     void cannotVoteOnOwnContent() {
         assertThatThrownBy(() -> voteService.cast(ming, TargetType.QUESTION, questionId, 1))

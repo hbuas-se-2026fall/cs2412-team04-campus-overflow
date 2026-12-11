@@ -76,6 +76,8 @@ public class VoteService {
                     .orElseThrow(() -> new NotFoundException("QA-4002", "回答不存在或已删除"));
             Question locked = loadQuestionForUpdate(questionId);
             Answer fresh = loadAnswer(targetId);
+            // 前端虽已禁用 AI 回答的投票按钮，但直接调接口也必须被拒绝。
+            fresh.ensureVotable();
             target = new Target(fresh.authorId(), fresh.questionId(), locked.courseId());
         } else {
             throw new BusinessRuleException("QA-1014", "不支持的投票目标");

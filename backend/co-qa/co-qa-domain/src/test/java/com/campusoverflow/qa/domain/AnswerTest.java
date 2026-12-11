@@ -46,6 +46,16 @@ class AnswerTest {
     }
 
     @Test
+    void aiGeneratedAnswerCannotBeVoted() {
+        Question q = QuestionTest.persistedQuestion();
+        Answer ai = Answer.submitAi(q, -100L, MarkdownBody.ofAnswer("AI 助教的自动解答内容足够长。"), QuestionTest.NOW);
+
+        assertThatThrownBy(ai::ensureVotable)
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("QA-1022"));
+    }
+
+    @Test
     void acceptedAnswerCannotBeDeletedByItsAuthor() {
         Question q = QuestionTest.persistedQuestion();
         Answer a = QuestionTest.persistedAnswer(q, answerer.userId(), 50);
