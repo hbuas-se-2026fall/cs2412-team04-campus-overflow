@@ -6,6 +6,7 @@ import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.Guard;
 import com.campusoverflow.shared.security.Actor;
 import com.campusoverflow.shared.security.Role;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -68,6 +69,9 @@ public class User {
         if (role == Role.STUDENT) {
             throw new BusinessRuleException("ID-1005", "学生账号请通过注册流程创建");
         }
+        if (role == Role.AI) {
+            throw new BusinessRuleException("ID-1016", "AI 助教为系统内置账号，不能手工创建");
+        }
         return new User(null, checkUsername(username), checkDisplayName(displayName), checkEmail(email),
                 Objects.requireNonNull(passwordHash), role, UserStatus.ACTIVE, true,
                 optional(college, 50), null, now, 0);
@@ -95,6 +99,12 @@ public class User {
         if (actor.is(requireId())) {
             throw new BusinessRuleException("ID-1006", "不能修改自己的角色");
         }
+        if (SystemAccounts.isAi(requireId())) {
+            throw new BusinessRuleException("ID-1016", "AI 助教为系统内置账号，不能修改角色");
+        }
+        if (newRole == Role.AI) {
+            throw new BusinessRuleException("ID-1016", "AI 助教为系统内置账号，不能手工指定");
+        }
         this.role = Objects.requireNonNull(newRole);
     }
 
@@ -102,6 +112,9 @@ public class User {
         requireAdmin(actor);
         if (actor.is(requireId())) {
             throw new BusinessRuleException("ID-1007", "不能禁用自己的账号");
+        }
+        if (SystemAccounts.isAi(requireId())) {
+            throw new BusinessRuleException("ID-1016", "AI 助教为系统内置账号，不能禁用");
         }
         this.status = UserStatus.DISABLED;
     }

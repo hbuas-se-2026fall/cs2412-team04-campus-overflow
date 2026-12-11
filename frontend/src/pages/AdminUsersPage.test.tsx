@@ -108,6 +108,38 @@ describe('AdminUsersPage 禁用账号', () => {
     expect(screen.queryByRole('button', { name: '认证' })).not.toBeInTheDocument();
   });
 
+  it('AI 系统账号只读，不提供改角色或封禁操作', async () => {
+    vi.mocked(api.adminUsers).mockResolvedValue({
+      items: [
+        {
+          id: -100,
+          maskedUsername: 'ai***nt',
+          displayName: 'AI助教',
+          role: 'AI',
+          verified: true,
+          status: 'ACTIVE',
+          college: null,
+          className: null,
+          createdAt: '2026-11-27T00:00:00Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      size: 20,
+    });
+
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('系统账号')).toBeInTheDocument();
+    expect(screen.getAllByText('AI助教').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('AI助教 的角色')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '永久封禁' })).not.toBeInTheDocument();
+  });
+
   it('认证待认证用户时调用 verifyUser 并提示成功', async () => {
     vi.mocked(api.adminUsers).mockResolvedValue({
       items: [
