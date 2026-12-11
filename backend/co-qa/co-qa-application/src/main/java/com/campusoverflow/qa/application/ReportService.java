@@ -16,6 +16,7 @@ import com.campusoverflow.qa.application.query.AppealView;
 import com.campusoverflow.qa.application.query.GuidanceView;
 import com.campusoverflow.qa.application.query.ReportPrecheckView;
 import com.campusoverflow.qa.application.query.ReportView;
+import com.campusoverflow.qa.application.query.TargetSnapshot;
 import com.campusoverflow.qa.domain.AiAdvice;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
@@ -94,6 +95,13 @@ public class ReportService {
         this.guidanceGenerator = guidanceGenerator;
         this.tx = new TransactionTemplate(txManager);
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public TargetSnapshot targetSnapshot(Actor actor, ReportTargetType targetType, long targetId) {
+        TargetInfo target = resolveTarget(actor, targetType, targetId);
+        return new TargetSnapshot(target.questionId(), target.questionTitle(), target.targetAuthorId(),
+                hash(target.content()), excerpt(target.content()));
     }
 
     @Transactional(readOnly = true)

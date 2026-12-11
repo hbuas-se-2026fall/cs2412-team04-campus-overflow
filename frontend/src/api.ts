@@ -22,6 +22,7 @@ import type {
   ReportStatus,
   ReportCluster,
   ReportPrecheck,
+  ReportSelfCheck,
   ReportStatsView,
   ReportTargetType,
   ReportView,
@@ -210,6 +211,8 @@ export const api = {
   /** 举报提交前检查：是否已举报、同内容待处理数量。 */
   precheckReport: (targetType: ReportTargetType, targetId: number) =>
     get<ReportPrecheck>(`/v1/reports/precheck?targetType=${targetType}&targetId=${targetId}`),
+  selfCheckReport: (targetType: ReportTargetType, targetId: number) =>
+    request<ReportSelfCheck>('POST', '/v1/reports/self-check', { targetType, targetId }),
   /** 举报问题/回答/评论；后端限制同一举报人同一内容只能有一条待处理举报。 */
   createReport: (body: {
     targetType: ReportTargetType;

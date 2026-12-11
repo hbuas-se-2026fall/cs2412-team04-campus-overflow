@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { api } from '../api';
 import { errorMessage } from '../errors';
 import { REPORT_REASON_LABELS } from '../lib/reportLabels';
-import type { ReportPrecheck, ReportReason, ReportTargetType } from '../types';
+import type { ReportPrecheck, ReportReason, ReportSelfCheck, ReportTargetType } from '../types';
+
+const RISK_LABELS = { LOW: '低风险', MEDIUM: '中风险', HIGH: '高风险' } as const;
 
 /**
  * 通用举报入口：问题/回答/评论复用。
@@ -28,6 +30,9 @@ export function ReportButton({
   const [precheck, setPrecheck] = useState<ReportPrecheck | null>(null);
   const [precheckBusy, setPrecheckBusy] = useState(false);
   const [precheckError, setPrecheckError] = useState('');
+  const [selfCheck, setSelfCheck] = useState<ReportSelfCheck | null>(null);
+  const [selfCheckBusy, setSelfCheckBusy] = useState(false);
+  const [selfCheckError, setSelfCheckError] = useState('');
 
   const openDialog = () => {
     setReason('SPAM');
@@ -35,6 +40,8 @@ export function ReportButton({
     setError('');
     setPrecheck(null);
     setPrecheckError('');
+    setSelfCheck(null);
+    setSelfCheckError('');
     setOpen(true);
     setPrecheckBusy(true);
     api
@@ -42,6 +49,18 @@ export function ReportButton({
       .then(setPrecheck)
       .catch((e: unknown) => setPrecheckError(errorMessage(e)))
       .finally(() => setPrecheckBusy(false));
+  };
+
+  const runSelfCheck = async () => {
+    setSelfCheckBusy(true);
+    setSelfCheckError('');
+    try {
+      setSelfCheck(await api.selfCheckReport(targetType, targetId));
+    } catch (e: unknown) {
+      setSelfCheckError(errorMessage(e));
+    } finally {
+      setSelfCheckBusy(false);
+    }
   };
 
   const submit = async () => {
@@ -92,6 +111,22 @@ export function ReportButton({
               <p className="muted">该内容还有其他 {precheck!.sameTargetPendingCount - 1} 条待处理举报。</p>
             )}
             {precheckError && <p className="muted">重复检查失败：{precheckError}</p>}
+            <div className="inline-label">
+              <button type="button" onClick={() => void runSelfCheck()} disabled={selfCheckBusy}>
+                {selfCheckBusy ? 'AI 自检中…' : 'AI 自检（可选）'}
+              </button>
+              <span className="muted">只给参考，不会影响举报提交</span>
+            </div>
+            {selfCheckError && <p className="muted">自检失败：{selfCheckError}</p>}
+            {selfCheck?.available && (
+              <p className="muted">
+                AI 参考：
+                {selfCheck.suggestedReason ? REPORT_REASON_LABELS[selfCheck.suggestedReason] : '待判断'}
+                {selfCheck.riskLevel ? ` · ${RISK_LABELS[selfCheck.riskLevel]}` : ''}
+                {selfCheck.summary ? `；${selfCheck.summary}` : ''}
+                {selfCheck.cached ? '（缓存）' : ''}
+              </p>
+            )}
             <label>
               原因
               <select

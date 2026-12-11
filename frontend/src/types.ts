@@ -260,6 +260,18 @@ export interface ReportPrecheck {
   sameTargetPendingCount: number;
 }
 
+export interface ReportSelfCheck {
+  available: boolean;
+  cached: boolean;
+  suggestedReason: ReportReason | null;
+  riskLevel: AiRiskLevel | null;
+  confidence: number | null;
+  summary: string | null;
+  evidence: string | null;
+  model: string | null;
+  promptVersion: string | null;
+}
+
 export interface ReportTopTarget {
   questionId: number;
   questionTitle: string;
