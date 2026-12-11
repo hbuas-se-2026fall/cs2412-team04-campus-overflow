@@ -260,6 +260,27 @@ export interface ReportPrecheck {
   sameTargetPendingCount: number;
 }
 
+export interface ReportTopTarget {
+  questionId: number;
+  questionTitle: string;
+  reportCount: number;
+}
+
+export interface ReportStatsView {
+  days: number;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+  byReason: Record<string, number>;
+  avgHandlingMinutes: number | null;
+  aiReady: number;
+  aiFailed: number;
+  aiAccepted: number;
+  aiOverridden: number;
+  topTargets: ReportTopTarget[];
+}
+
 export interface ReportView {
   id: number;
   targetType: ReportTargetType;

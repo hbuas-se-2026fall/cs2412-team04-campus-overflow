@@ -7,6 +7,7 @@ import type {
   AiAdviceFeedback,
   AiAdviceView,
   Page,
+  ReportStatsView,
   ReportStatus,
   ReportTargetType,
   ReportView,
@@ -99,6 +100,9 @@ export function AdminReportsPage() {
   const [appealNote, setAppealNote] = useState('');
   const [appealBusy, setAppealBusy] = useState(false);
   const [appealError, setAppealError] = useState('');
+  const [statsDays, setStatsDays] = useState(7);
+  const [stats, setStats] = useState<ReportStatsView | null>(null);
+  const [statsError, setStatsError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -122,6 +126,22 @@ export function AdminReportsPage() {
       active = false;
     };
   }, [page, status, reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    setStatsError('');
+    api
+      .adminReportStats(statsDays)
+      .then((result) => {
+        if (active) setStats(result);
+      })
+      .catch((e: unknown) => {
+        if (active) setStatsError(errorMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [statsDays, reloadKey]);
 
   const switchStatus = (next: StatusFilter) => {
     setStatus(next);
@@ -271,6 +291,73 @@ export function AdminReportsPage() {
           </button>
         </div>
       </div>
+
+      <section className="report-stats">
+        <div className="report-stats-head">
+          <h2>审核统计</h2>
+          <div className="actions">
+            <button className={statsDays === 7 ? 'active' : ''} onClick={() => setStatsDays(7)}>
+              近 7 天
+            </button>
+            <button className={statsDays === 30 ? 'active' : ''} onClick={() => setStatsDays(30)}>
+              近 30 天
+            </button>
+          </div>
+        </div>
+        {statsError && <p className="muted">统计加载失败：{statsError}</p>}
+        {stats && (
+          <>
+            <div className="stats-grid">
+              <div className="stat-card">
+                <b>{stats.total}</b>
+                <span>举报总数</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.pending}</b>
+                <span>待处理</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.resolved}</b>
+                <span>已处理</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.dismissed}</b>
+                <span>已驳回</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.avgHandlingMinutes == null ? '—' : stats.avgHandlingMinutes.toFixed(1)}</b>
+                <span>平均处理分钟</span>
+              </div>
+            </div>
+            <div className="stats-detail">
+              <span>
+                AI 建议：成功 {stats.aiReady} / 失败 {stats.aiFailed}
+              </span>
+              <span>
+                采纳 {stats.aiAccepted} / 推翻 {stats.aiOverridden}
+              </span>
+              {Object.entries(stats.byReason).map(([reason, count]) => (
+                <span key={reason}>
+                  {REPORT_REASON_LABELS[reason as keyof typeof REPORT_REASON_LABELS] ?? reason} {count}
+                </span>
+              ))}
+            </div>
+            {stats.topTargets.length > 0 && (
+              <details>
+                <summary>被举报最多的内容</summary>
+                <ul>
+                  {stats.topTargets.map((target) => (
+                    <li key={target.questionId}>
+                      <Link to={`/questions/${target.questionId}`}>{target.questionTitle}</Link> ·{' '}
+                      {target.reportCount} 条
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="tabs">
         {FILTERS.map((filter) => (

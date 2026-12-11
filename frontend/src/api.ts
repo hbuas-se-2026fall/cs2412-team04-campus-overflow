@@ -19,6 +19,7 @@ import type {
   ReportReason,
   ReportStatus,
   ReportPrecheck,
+  ReportStatsView,
   ReportTargetType,
   ReportView,
   ReputationProfile,
@@ -209,6 +210,7 @@ export const api = {
     reason: ReportReason;
     detail?: string;
   }) => request<{ id: number }>('POST', '/v1/reports', body),
+  adminReportStats: (days = 7) => get<ReportStatsView>(`/v1/admin/reports/stats?days=${days}`),
   /** 管理员举报队列；status 省略表示全部。 */
   adminReports: (page = 1, size = 20, status?: ReportStatus) => {
     const search = new URLSearchParams({ page: String(page), size: String(size) });

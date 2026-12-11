@@ -57,7 +57,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 举报与审核用例：任意登录用户可举报可见内容；管理员查看队列并处理/驳回。
@@ -75,10 +77,12 @@ public class ReportService {
     private final IntegrationEventPublisher events;
     private final ReportGuidanceGenerator guidanceGenerator;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
     public ReportService(QuestionRepository questions, AnswerRepository answers, CommentRepository comments,
                          ReportRepository reports, IdentityApi identity, AuditTrail audit,
-                         IntegrationEventPublisher events, ReportGuidanceGenerator guidanceGenerator, Clock clock) {
+                         IntegrationEventPublisher events, ReportGuidanceGenerator guidanceGenerator,
+                         PlatformTransactionManager txManager, Clock clock) {
         this.questions = questions;
         this.answers = answers;
         this.comments = comments;
@@ -87,6 +91,7 @@ public class ReportService {
         this.audit = audit;
         this.events = events;
         this.guidanceGenerator = guidanceGenerator;
+        this.tx = new TransactionTemplate(txManager);
         this.clock = clock;
     }
 
@@ -234,17 +239,24 @@ public class ReportService {
                 note == null || note.isBlank() ? null : note.strip());
     }
 
-    /** 生成整改建议草稿；优先 AI，失败时回退模板，管理员仍需编辑确认后发送。 */
-    @Transactional
+    /**
+     * 生成整改建议草稿；优先 AI，失败时回退模板。
+     *
+     * <p>AI 调用放在事务外，生成后再用短事务加载最新版本保存，避免与异步 AI 初审建议
+     * 同时更新同一举报时触发乐观锁冲突。</p>
+     */
     public void generateGuidanceDraft(Actor actor, long reportId) {
         requireAdmin(actor);
         Report report = loadReport(reportId);
         GuidanceDraft draft = guidanceGenerator.generate(report);
-        report.applyGuidanceDraft(draft.text(), draft.source(), draft.model(), draft.promptVersion(),
-                clock.instant());
-        reports.save(report);
-        audit.record("GUIDANCE_GENERATED", actor.userId(), "REPORT", String.valueOf(reportId),
-                "source=" + draft.source());
+        tx.executeWithoutResult(status -> {
+            Report fresh = loadReport(reportId);
+            fresh.applyGuidanceDraft(draft.text(), draft.source(), draft.model(), draft.promptVersion(),
+                    clock.instant());
+            reports.save(fresh);
+            audit.record("GUIDANCE_GENERATED", actor.userId(), "REPORT", String.valueOf(reportId),
+                    "source=" + draft.source());
+        });
     }
 
     /** 管理员编辑草稿；发送前必须显式调用 sendGuidance。 */
