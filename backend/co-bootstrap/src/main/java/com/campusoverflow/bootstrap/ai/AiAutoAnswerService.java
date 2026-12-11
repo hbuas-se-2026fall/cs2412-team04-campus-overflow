@@ -34,7 +34,7 @@ public class AiAutoAnswerService {
             1. 优先分步骤解释原因与排查/解题思路，必要时附简短代码示例；
             2. 若提供了「校内相关历史问答参考」，可结合其中有效要点作答，但不要生硬照搬；
             3. 不确定的校内具体作业截止时间或私有规定请明确提示以任课教师通知为准，切勿编造；
-            4. 篇幅尽量精炼（建议 150～500 字），直入主题。
+            4. 篇幅尽量精炼（建议 120～300 字），直入主题。
             """;
 
     private static final Logger log = LoggerFactory.getLogger(AiAutoAnswerService.class);

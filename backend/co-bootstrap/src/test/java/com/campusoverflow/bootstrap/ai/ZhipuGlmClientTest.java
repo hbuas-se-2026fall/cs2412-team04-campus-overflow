@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestClient;
 
 class ZhipuGlmClientTest {
 
@@ -45,7 +44,7 @@ class ZhipuGlmClientTest {
         });
 
         AiProperties props = readyProps("http://127.0.0.1:" + server.getAddress().getPort() + "/api/paas/v4/");
-        ZhipuGlmClient client = new ZhipuGlmClient(props, RestClient.builder(), new ObjectMapper());
+        ZhipuGlmClient client = new ZhipuGlmClient(props, new ObjectMapper());
 
         Optional<String> result = client.complete("system-msg", "user-msg");
 
@@ -53,6 +52,27 @@ class ZhipuGlmClientTest {
         assertThat(requestPath.get()).isEqualTo("/api/paas/v4/chat/completions");
         assertThat(authHeader.get()).isEqualTo("Bearer test-zhipu-key");
         assertThat(requestBody.get()).contains("\"model\":\"glm-4-flash\"").contains("\"stream\":false");
+    }
+
+    @Test
+    void handlesOctetStreamContentTypeReturnedByGateway() throws IOException {
+        AtomicReference<String> acceptHeader = new AtomicReference<>();
+        server = startServer((status, exchange) -> {
+            acceptHeader.set(exchange.getRequestHeaders().getFirst("Accept"));
+            byte[] resp = """
+                    {"choices":[{"message":{"role":"assistant","content":"兼容 octet-stream 的智谱回复"}}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/octet-stream");
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
+
+        AiProperties props = readyProps("http://127.0.0.1:" + server.getAddress().getPort() + "/api/paas/v4");
+        ZhipuGlmClient client = new ZhipuGlmClient(props, new ObjectMapper());
+
+        assertThat(client.complete("sys", "usr")).contains("兼容 octet-stream 的智谱回复");
+        assertThat(acceptHeader.get()).contains("application/json");
     }
 
     @Test
@@ -65,7 +85,7 @@ class ZhipuGlmClientTest {
         });
 
         AiProperties props = readyProps("http://127.0.0.1:" + server.getAddress().getPort() + "/api/paas/v4");
-        ZhipuGlmClient client = new ZhipuGlmClient(props, RestClient.builder(), new ObjectMapper());
+        ZhipuGlmClient client = new ZhipuGlmClient(props, new ObjectMapper());
 
         assertThat(client.complete("sys", "usr")).isEmpty();
     }
@@ -81,12 +101,12 @@ class ZhipuGlmClientTest {
 
         AiProperties props = readyProps("http://127.0.0.1:" + server.getAddress().getPort() + "/api/paas/v4");
         props.setEnabled(false);
-        ZhipuGlmClient disabledClient = new ZhipuGlmClient(props, RestClient.builder(), new ObjectMapper());
+        ZhipuGlmClient disabledClient = new ZhipuGlmClient(props, new ObjectMapper());
         assertThat(disabledClient.complete("sys", "usr")).isEmpty();
 
         props.setEnabled(true);
         props.setApiKey("   ");
-        ZhipuGlmClient blankKeyClient = new ZhipuGlmClient(props, RestClient.builder(), new ObjectMapper());
+        ZhipuGlmClient blankKeyClient = new ZhipuGlmClient(props, new ObjectMapper());
         assertThat(blankKeyClient.complete("sys", "usr")).isEmpty();
         assertThat(hits.get()).isZero();
     }
