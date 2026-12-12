@@ -113,7 +113,7 @@ co:
       engine: fulltext            # fulltext（MySQL ngram，默认）| like（退化实现，用于对照）
   ai:
     enabled: ${CO_AI_ENABLED:false}   # 默认关闭：无外网/无 API Key 时不影响 CI 与常规测试
-    provider: zhipu-glm
+    provider: ${CO_AI_PROVIDER:zhipu-glm}   # 仅用于日志/展示；接其他 OpenAI 兼容服务时改 base-url/model
     base-url: ${CO_AI_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
     api-key: ${CO_AI_API_KEY:}        # 仅通过环境变量注入，禁止硬编码进仓库
     model: ${CO_AI_MODEL:glm-4-flash}

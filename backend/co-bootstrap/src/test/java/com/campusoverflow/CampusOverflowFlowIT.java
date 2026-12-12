@@ -2,6 +2,8 @@ package com.campusoverflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -1224,20 +1226,21 @@ class CampusOverflowFlowIT {
         mvc.perform(get("/api/v1/admin/reports").session(student))
                 .andExpect(status().isForbidden());
 
+        // 集成测试共享同一数据库：按 reportId 定位，避免其他用例留下的待处理举报影响断言。
+        String reportFilter = "$.items[?(@.id == " + reportId + ")]";
         mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.items[0].questionTitle").value("举报烟测问题标题足够长"))
-                .andExpect(jsonPath("$.items[0].reporterName").value("举报学生"));
+                .andExpect(jsonPath(reportFilter + ".questionTitle", hasItem("举报烟测问题标题足够长")))
+                .andExpect(jsonPath(reportFilter + ".reporterName", hasItem("举报学生")));
 
         // 发件箱中继异步触发规则版 AI 建议；建议只读，不改变举报状态。
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.items[0].status").value("PENDING"))
-                        .andExpect(jsonPath("$.items[0].aiAdvice.status").value("READY"))
-                        .andExpect(jsonPath("$.items[0].aiAdvice.model").value("RULE_V1"))
-                        .andExpect(jsonPath("$.items[0].aiAdvice.suggestedReason").value("SPAM")));
+                        .andExpect(jsonPath(reportFilter + ".status", hasItem("PENDING")))
+                        .andExpect(jsonPath(reportFilter + ".aiAdvice.status", hasItem("READY")))
+                        .andExpect(jsonPath(reportFilter + ".aiAdvice.model", hasItem("RULE_V1")))
+                        .andExpect(jsonPath(reportFilter + ".aiAdvice.suggestedReason", hasItem("SPAM"))));
 
         mvc.perform(post("/api/v1/admin/reports/" + reportId + "/ai-advice/feedback")
                         .session(admin).with(csrf())
@@ -1246,9 +1249,9 @@ class CampusOverflowFlowIT {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].aiAdvice.feedback").value("OVERRIDDEN"))
-                .andExpect(jsonPath("$.items[0].aiAdvice.feedbackByName").value("举报管理员"))
-                .andExpect(jsonPath("$.items[0].aiAdvice.feedbackNote").value("人工判断不是广告"));
+                .andExpect(jsonPath(reportFilter + ".aiAdvice.feedback", hasItem("OVERRIDDEN")))
+                .andExpect(jsonPath(reportFilter + ".aiAdvice.feedbackByName", hasItem("举报管理员")))
+                .andExpect(jsonPath(reportFilter + ".aiAdvice.feedbackNote", hasItem("人工判断不是广告")));
 
         // 举报后编辑问题：内容快照 hash 变化，审核台展示当前内容，但举报本身仍是 PENDING。
         mvc.perform(put("/api/v1/questions/" + questionId).session(student).with(csrf())
@@ -1261,9 +1264,9 @@ class CampusOverflowFlowIT {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/admin/reports").param("status", "PENDING").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].contentChanged").value(true))
-                .andExpect(jsonPath("$.items[0].currentContentExcerpt").value(
-                        org.hamcrest.Matchers.containsString("编辑后的举报烟测问题正文")));
+                .andExpect(jsonPath(reportFilter + ".contentChanged", hasItem(true)))
+                .andExpect(jsonPath(reportFilter + ".currentContentExcerpt",
+                        hasItem(containsString("编辑后的举报烟测问题正文"))));
 
         mvc.perform(post("/api/v1/admin/reports/" + reportId + "/handle").session(admin).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1272,9 +1275,8 @@ class CampusOverflowFlowIT {
 
         mvc.perform(get("/api/v1/admin/reports").param("status", "RESOLVED").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.items[0].status").value("RESOLVED"))
-                .andExpect(jsonPath("$.items[0].resolution").value("已处理"));
+                .andExpect(jsonPath(reportFilter + ".status", hasItem("RESOLVED")))
+                .andExpect(jsonPath(reportFilter + ".resolution", hasItem("已处理")));
 
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'REPORT_RESOLVED' AND target_id = ?",
@@ -1282,6 +1284,182 @@ class CampusOverflowFlowIT {
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM dis_notification WHERE recipient_id = ? AND type = 'REPORT_HANDLED'",
                 Integer.class, studentId)).isPositive());
+    }
+
+    @Test
+    void 整改建议与申诉全链路() throws Exception {
+        String adminUsername = "MOD9011";
+        adminUsers.createStaff(new Actor(0L, "IT 整改", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "整改管理员", "mod2-admin@campus.edu.cn",
+                        "Campus2026", Role.ADMIN, "信息中心"));
+        long authorId = register("2026911", "被举报作者", "mod2-author@campus.edu.cn");
+        long reporterId = register("2026912", "举报人小李", "mod2-reporter@campus.edu.cn");
+        MockHttpSession admin = login(adminUsername);
+        MockHttpSession author = login("2026911");
+        MockHttpSession reporter = login("2026912");
+
+        long questionId = ask(author, null, "整改建议与申诉烟测问题",
+                "这是一段足够长的整改建议与申诉烟测正文，用于验证管理员草稿、被举报人申诉"
+                        + "与结果通知，并确认不会暴露举报人身份。", "举报", "申诉");
+        MvcResult created = mvc.perform(post("/api/v1/reports").session(reporter).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"QUESTION\",\"targetId\":" + questionId
+                                + ",\"reason\":\"ABUSE\",\"detail\":\"包含攻击性表达\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long reportId = idOf(created);
+
+        // 普通用户不能生成整改建议；只有管理员可以。
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/guidance/generate")
+                        .session(author).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/handle").session(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"RESOLVE\",\"note\":\"已核实\"}"))
+                .andExpect(status().isNoContent());
+
+        // 测试环境未配置 AI，整改建议回退模板；只生成草稿，不自动发送。
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/guidance/generate")
+                        .session(admin).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/reports/" + reportId + "/appeal").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guidance.status").value("DRAFT"))
+                .andExpect(jsonPath("$.guidance.source").value("TEMPLATE"))
+                .andExpect(jsonPath("$.guidance.text").isNotEmpty());
+        mvc.perform(get("/api/v1/reports/" + reportId + "/appeal").session(reporter))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("QA-3009"));
+
+        String guidance = "请修改攻击性表达，保留对问题本身的讨论；如有异议可申诉。";
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/guidance/send")
+                        .session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":" + json.writeValueAsString(guidance) + "}"))
+                .andExpect(status().isNoContent());
+
+        MvcResult authorContext = mvc.perform(get("/api/v1/reports/" + reportId + "/appeal")
+                        .session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guidance.status").value("SENT"))
+                .andExpect(jsonPath("$.guidance.text").value(guidance))
+                .andExpect(jsonPath("$.reporterId").doesNotExist())
+                .andReturn();
+        assertThat(authorContext.getResponse().getContentAsString())
+                .doesNotContain("举报人小李")
+                .doesNotContain("2026912");
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM dis_notification WHERE recipient_id = ? AND type = 'MODERATION_GUIDANCE'",
+                    Integer.class, authorId)).isPositive();
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM dis_notification WHERE recipient_id = ? AND type = 'REPORT_HANDLED'",
+                    Integer.class, reporterId)).isPositive();
+        });
+
+        mvc.perform(post("/api/v1/reports/" + reportId + "/appeals").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"已按要求修改，申请复核\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/reports/" + reportId + "/appeal").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.appeal.status").value("PENDING"))
+                .andExpect(jsonPath("$.appeal.reason").value("已按要求修改，申请复核"));
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/appeal/handle")
+                        .session(author).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"UPHELD\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/reports/" + reportId + "/appeal/handle")
+                        .session(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"UPHELD\",\"note\":\"复核后维持\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/reports/" + reportId + "/appeal").session(author))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.appeal.status").value("UPHELD"))
+                .andExpect(jsonPath("$.appeal.decisionNote").value("复核后维持"));
+        mvc.perform(post("/api/v1/reports/" + reportId + "/appeals").session(author).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"再次申诉\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("QA-2006"));
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dis_notification WHERE recipient_id = ? AND type = 'APPEAL_DECIDED'",
+                Integer.class, authorId)).isPositive());
+        for (String action : List.of("GUIDANCE_GENERATED", "GUIDANCE_SENT", "REPORT_APPEALED",
+                "APPEAL_UPHELD")) {
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit_log WHERE action = ? AND target_id = ?",
+                    Integer.class, action, String.valueOf(reportId))).isPositive();
+        }
+    }
+
+    @Test
+    void 课程匿名趋势与相似举报聚类() throws Exception {
+        String adminUsername = "MOD9012";
+        adminUsers.createStaff(new Actor(0L, "IT 趋势", Role.ADMIN),
+                new CreateStaffCommand(adminUsername, "趋势管理员", "mod3-admin@campus.edu.cn",
+                        "Campus2026", Role.ADMIN, "信息中心"));
+        long teacherId = createTeacher("MODT9012", "趋势课程老师", "mod3-teacher@campus.edu.cn");
+        long courseId = courses.create(new Actor(teacherId, "趋势课程老师", Role.TEACHER),
+                new CreateCourseCommand("MODC9012", "举报趋势烟测课程", "2026-秋"));
+        register("2026913", "趋势学生甲", "mod3-stu1@campus.edu.cn");
+        register("2026914", "趋势学生乙", "mod3-stu2@campus.edu.cn");
+        MockHttpSession admin = login(adminUsername);
+        MockHttpSession teacher = login("MODT9012");
+        MockHttpSession student1 = login("2026913");
+        MockHttpSession student2 = login("2026914");
+        join(student1, courseId);
+        join(student2, courseId);
+
+        long questionId = ask(student1, courseId, "课程趋势烟测问题标题",
+                "这是一段足够长的课程趋势烟测问题正文，用于验证匿名统计与相似举报聚类。",
+                "趋势", "烟测");
+        long firstReport = idOf(mvc.perform(post("/api/v1/reports").session(student1).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"QUESTION\",\"targetId\":" + questionId
+                                + ",\"reason\":\"SPAM\",\"detail\":\"广告推广\"}"))
+                .andExpect(status().isCreated()).andReturn());
+        long secondReport = idOf(mvc.perform(post("/api/v1/reports").session(student2).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"QUESTION\",\"targetId\":" + questionId
+                                + ",\"reason\":\"ABUSE\",\"detail\":\"人身攻击\"}"))
+                .andExpect(status().isCreated()).andReturn());
+
+        mvc.perform(get("/api/v1/courses/" + courseId + "/report-trends").session(teacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.pending").value(2))
+                .andExpect(jsonPath("$.topQuestions[0].questionId").value(questionId));
+        mvc.perform(get("/api/v1/courses/" + courseId + "/report-trends").session(student1))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ID-3004"));
+        mvc.perform(get("/api/v1/courses/" + courseId + "/report-trends").session(admin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/reports/weekly-report").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.days").value(7))
+                .andExpect(jsonPath("$.text").isNotEmpty());
+        mvc.perform(post("/api/v1/courses/" + courseId + "/report-faq-draft")
+                        .session(teacher).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").isNotEmpty());
+
+        MvcResult clusterResult = mvc.perform(get("/api/v1/admin/reports/clusters").session(admin))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode clusters = json.readTree(clusterResult.getResponse().getContentAsString());
+        boolean grouped = false;
+        for (JsonNode cluster : clusters) {
+            boolean hasFirst = false;
+            boolean hasSecond = false;
+            for (JsonNode id : cluster.path("reportIds")) {
+                hasFirst |= id.asLong() == firstReport;
+                hasSecond |= id.asLong() == secondReport;
+            }
+            grouped |= hasFirst && hasSecond;
+        }
+        assertThat(grouped).as("同一内容的两条待处理举报应被聚到同一组").isTrue();
+        mvc.perform(get("/api/v1/admin/reports/clusters").session(student1))
+                .andExpect(status().isForbidden());
     }
 
     /**

@@ -13,6 +13,8 @@ import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
 import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
 import com.campusoverflow.qa.api.event.CommentPostedEvent;
 import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.api.event.ReportAppealDecidedEvent;
+import com.campusoverflow.qa.api.event.ReportGuidanceSentEvent;
 import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.reputation.api.event.BadgeAwardedEvent;
 import com.campusoverflow.reputation.api.event.BountyAwardedEvent;
@@ -125,9 +127,27 @@ public class NotificationProjector {
     @Transactional
     public void on(ReportHandledEvent e) {
         boolean resolved = "RESOLVED".equals(e.status());
-        String title = (resolved ? "你的举报已处理：" : "你的举报未通过审核：") + e.questionTitle();
+        String note = e.resolution() == null || e.resolution().isBlank() ? "" : "（" + e.resolution() + "）";
+        String title = (resolved ? "你的举报已处理：" : "你的举报未通过审核：") + e.questionTitle() + note;
         notify(e.reporterId(), NotificationType.REPORT_HANDLED, title,
                 "/notifications", e.eventId(), e.occurredAt());
+    }
+
+    @EventListener
+    @Transactional
+    public void on(ReportGuidanceSentEvent e) {
+        notify(e.targetAuthorId(), NotificationType.MODERATION_GUIDANCE,
+                "管理员对你被举报的内容给出整改建议：" + e.questionTitle(),
+                "/appeals/" + e.reportId(), e.eventId(), e.occurredAt());
+    }
+
+    @EventListener
+    @Transactional
+    public void on(ReportAppealDecidedEvent e) {
+        boolean overturned = "OVERTURNED".equals(e.appealStatus());
+        String title = (overturned ? "你的申诉已通过：" : "你的申诉未通过：") + e.questionTitle();
+        notify(e.targetAuthorId(), NotificationType.APPEAL_DECIDED, title,
+                "/appeals/" + e.reportId(), e.eventId(), e.occurredAt());
     }
 
     /**

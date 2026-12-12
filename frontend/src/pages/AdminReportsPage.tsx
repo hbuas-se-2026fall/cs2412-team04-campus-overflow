@@ -7,9 +7,12 @@ import type {
   AiAdviceFeedback,
   AiAdviceView,
   Page,
+  ReportCluster,
+  ReportStatsView,
   ReportStatus,
   ReportTargetType,
   ReportView,
+  ReportWeeklyReport,
 } from '../types';
 
 const PAGE_SIZE = 20;
@@ -45,6 +48,21 @@ const AI_FEEDBACK_LABELS = {
   OVERRIDDEN: '已推翻 AI 建议',
 } as const;
 
+const GUIDANCE_LABELS = {
+  NONE: '',
+  DRAFT: '整改建议草稿',
+  APPROVED: '整改建议待发送',
+  SENT: '整改建议已发送',
+  INTERNAL: 'AI 维护单',
+} as const;
+
+const APPEAL_LABELS = {
+  NONE: '',
+  PENDING: '申诉待处理',
+  UPHELD: '申诉已维持原结论',
+  OVERTURNED: '申诉已推翻原结论',
+} as const;
+
 type StatusFilter = ReportStatus | '';
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
@@ -64,6 +82,7 @@ function when(value: string | null): string {
  */
 export function AdminReportsPage() {
   const [status, setStatus] = useState<StatusFilter>('PENDING');
+  const [sort, setSort] = useState<'time' | 'priority'>('time');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<ReportView> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,13 +95,33 @@ export function AdminReportsPage() {
   const [actionError, setActionError] = useState('');
   const [adviceBusy, setAdviceBusy] = useState(false);
   const [adviceError, setAdviceError] = useState('');
+  const [guidanceTarget, setGuidanceTarget] = useState<ReportView | null>(null);
+  const [guidanceText, setGuidanceText] = useState('');
+  const [guidanceBusy, setGuidanceBusy] = useState(false);
+  const [guidanceError, setGuidanceError] = useState('');
+  const [appealTarget, setAppealTarget] = useState<ReportView | null>(null);
+  const [appealNote, setAppealNote] = useState('');
+  const [appealBusy, setAppealBusy] = useState(false);
+  const [appealError, setAppealError] = useState('');
+  const [statsDays, setStatsDays] = useState(7);
+  const [stats, setStats] = useState<ReportStatsView | null>(null);
+  const [statsError, setStatsError] = useState('');
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [backfillNotice, setBackfillNotice] = useState('');
+  const [backfillError, setBackfillError] = useState('');
+  const [clusters, setClusters] = useState<ReportCluster[] | null>(null);
+  const [clusterBusy, setClusterBusy] = useState(false);
+  const [clusterError, setClusterError] = useState('');
+  const [weekly, setWeekly] = useState<ReportWeeklyReport | null>(null);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
+  const [weeklyError, setWeeklyError] = useState('');
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
     api
-      .adminReports(page, PAGE_SIZE, status || undefined)
+      .adminReports(page, PAGE_SIZE, status || undefined, sort)
       .then((result) => {
         if (active) setData(result);
       })
@@ -98,10 +137,65 @@ export function AdminReportsPage() {
     return () => {
       active = false;
     };
-  }, [page, status, reloadKey]);
+  }, [page, status, sort, reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    setStatsError('');
+    api
+      .adminReportStats(statsDays)
+      .then((result) => {
+        if (active) setStats(result);
+      })
+      .catch((e: unknown) => {
+        if (active) setStatsError(errorMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [statsDays, reloadKey]);
+
+  const backfill = async () => {
+    setBackfillBusy(true);
+    setBackfillNotice('');
+    setBackfillError('');
+    try {
+      const result = await api.backfillReportAdvice(30, 20);
+      setBackfillNotice(`已排队 ${result.queued} 条历史举报补建议`);
+    } catch (e: unknown) {
+      setBackfillError(errorMessage(e));
+    } finally {
+      setBackfillBusy(false);
+    }
+  };
+
+  const loadWeekly = async () => {
+    setWeeklyBusy(true);
+    setWeeklyError('');
+    try {
+      setWeekly(await api.adminReportWeekly(statsDays));
+    } catch (e: unknown) {
+      setWeeklyError(errorMessage(e));
+    } finally {
+      setWeeklyBusy(false);
+    }
+  };
+
+  const loadClusters = async () => {
+    setClusterBusy(true);
+    setClusterError('');
+    try {
+      setClusters(await api.adminReportClusters(100));
+    } catch (e: unknown) {
+      setClusterError(errorMessage(e));
+    } finally {
+      setClusterBusy(false);
+    }
+  };
 
   const switchStatus = (next: StatusFilter) => {
     setStatus(next);
+    if (next !== 'PENDING') setSort('time');
     setPage(1);
     setNotice('');
   };
@@ -151,6 +245,90 @@ export function AdminReportsPage() {
     }
   };
 
+  const openGuidance = (report: ReportView) => {
+    setGuidanceTarget(report);
+    setGuidanceText(report.guidance?.text ?? '');
+    setGuidanceError('');
+  };
+
+  const refreshGuidance = async (reportId: number) => {
+    const context = await api.appealContext(reportId);
+    setGuidanceText(context.guidance?.text ?? '');
+    setReloadKey((key) => key + 1);
+  };
+
+  const generateGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.generateReportGuidance(guidanceTarget.id);
+      await refreshGuidance(guidanceTarget.id);
+      setNotice(`已生成举报 #${guidanceTarget.id} 的整改建议草稿`);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const saveGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.updateReportGuidance(guidanceTarget.id, guidanceText);
+      setNotice(`已保存举报 #${guidanceTarget.id} 的整改建议草稿`);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const sendGuidance = async () => {
+    if (!guidanceTarget) return;
+    setGuidanceBusy(true);
+    setGuidanceError('');
+    try {
+      await api.sendReportGuidance(guidanceTarget.id, guidanceText);
+      setNotice(`整改建议已发送给举报 #${guidanceTarget.id} 的被举报人`);
+      setGuidanceTarget(null);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setGuidanceError(errorMessage(e));
+    } finally {
+      setGuidanceBusy(false);
+    }
+  };
+
+  const openAppeal = (report: ReportView) => {
+    setAppealTarget(report);
+    setAppealNote('');
+    setAppealError('');
+  };
+
+  const decideAppeal = async (decision: 'UPHELD' | 'OVERTURNED') => {
+    if (!appealTarget) return;
+    setAppealBusy(true);
+    setAppealError('');
+    try {
+      await api.handleReportAppeal(appealTarget.id, decision, appealNote);
+      setNotice(
+        decision === 'OVERTURNED'
+          ? `已推翻举报 #${appealTarget.id} 的原结论`
+          : `已维持举报 #${appealTarget.id} 的原结论`,
+      );
+      setAppealTarget(null);
+      setReloadKey((key) => key + 1);
+    } catch (e: unknown) {
+      setAppealError(errorMessage(e));
+    } finally {
+      setAppealBusy(false);
+    }
+  };
+
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
 
   return (
@@ -165,6 +343,114 @@ export function AdminReportsPage() {
         </div>
       </div>
 
+      <section className="report-stats">
+        <div className="report-stats-head">
+          <h2>审核统计</h2>
+          <div className="actions">
+            <button onClick={() => void loadWeekly()} disabled={weeklyBusy}>
+              {weeklyBusy ? '生成中…' : '生成周报'}
+            </button>
+            <button onClick={() => void loadClusters()} disabled={clusterBusy}>
+              {clusterBusy ? '聚类中…' : '相似举报聚类'}
+            </button>
+            <button onClick={() => void backfill()} disabled={backfillBusy}>
+              {backfillBusy ? '排队中…' : '补历史建议'}
+            </button>
+            <button className={statsDays === 7 ? 'active' : ''} onClick={() => setStatsDays(7)}>
+              近 7 天
+            </button>
+            <button className={statsDays === 30 ? 'active' : ''} onClick={() => setStatsDays(30)}>
+              近 30 天
+            </button>
+          </div>
+        </div>
+        {backfillNotice && <p className="ok">{backfillNotice}</p>}
+        {backfillError && <p className="error">补建议失败：{backfillError}</p>}
+        {clusterError && <p className="error">聚类失败：{clusterError}</p>}
+        {weeklyError && <p className="error">周报生成失败：{weeklyError}</p>}
+        {weekly && (
+          <details className="weekly-report" open>
+            <summary>管理员周报（近 {weekly.days} 天，只读汇总）</summary>
+            <pre>{weekly.text}</pre>
+          </details>
+        )}
+        {clusters && (
+          <details className="cluster-panel" open>
+            <summary>相似举报聚类（{clusters.length} 组）</summary>
+            {clusters.length === 0 ? (
+              <p className="muted">当前待处理举报中没有发现明显的相似组。</p>
+            ) : (
+              <ul>
+                {clusters.map((cluster) => (
+                  <li key={cluster.reportIds.join('-')}>
+                    <b>{cluster.reportCount} 条</b> · {cluster.riskLevel} ·{' '}
+                    {cluster.reasons.map((reason) => REPORT_REASON_LABELS[reason]).join('、')}
+                    <div className="muted">{cluster.questionTitles.slice(0, 3).join(' / ')}</div>
+                    {cluster.keywords.length > 0 && (
+                      <div className="muted">关键词：{cluster.keywords.join('、')}</div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
+        {statsError && <p className="muted">统计加载失败：{statsError}</p>}
+        {stats && (
+          <>
+            <div className="stats-grid">
+              <div className="stat-card">
+                <b>{stats.total}</b>
+                <span>举报总数</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.pending}</b>
+                <span>待处理</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.resolved}</b>
+                <span>已处理</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.dismissed}</b>
+                <span>已驳回</span>
+              </div>
+              <div className="stat-card">
+                <b>{stats.avgHandlingMinutes == null ? '—' : stats.avgHandlingMinutes.toFixed(1)}</b>
+                <span>平均处理分钟</span>
+              </div>
+            </div>
+            <div className="stats-detail">
+              <span>
+                AI 建议：成功 {stats.aiReady} / 失败 {stats.aiFailed}
+              </span>
+              <span>
+                采纳 {stats.aiAccepted} / 推翻 {stats.aiOverridden}
+              </span>
+              {stats.reasonStats.map((item) => (
+                <span key={item.reason}>
+                  {REPORT_REASON_LABELS[item.reason as keyof typeof REPORT_REASON_LABELS] ?? item.reason}{' '}
+                  {item.total}（处理 {item.resolved} / 驳回 {item.dismissed}）
+                </span>
+              ))}
+            </div>
+            {stats.topTargets.length > 0 && (
+              <details>
+                <summary>被举报最多的内容</summary>
+                <ul>
+                  {stats.topTargets.map((target) => (
+                    <li key={target.questionId}>
+                      <Link to={`/questions/${target.questionId}`}>{target.questionTitle}</Link> ·{' '}
+                      {target.reportCount} 条
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </section>
+
       <div className="tabs">
         {FILTERS.map((filter) => (
           <button
@@ -176,6 +462,18 @@ export function AdminReportsPage() {
           </button>
         ))}
       </div>
+
+      {status === 'PENDING' && (
+        <div className="sort-toggle">
+          <span className="muted">排序：</span>
+          <button className={sort === 'time' ? 'active' : ''} onClick={() => setSort('time')}>
+            时间
+          </button>
+          <button className={sort === 'priority' ? 'active' : ''} onClick={() => setSort('priority')}>
+            优先级
+          </button>
+        </div>
+      )}
 
       {notice && <p className="ok">{notice}</p>}
       {actionError && <p className="error">操作失败：{actionError}</p>}
@@ -231,6 +529,18 @@ export function AdminReportsPage() {
                         </div>
                       )}
                       {report.contentChanged && <div className="warn">被举报内容在举报后已修改</div>}
+                      {(report.riskSignals?.length ?? 0) > 0 && (
+                        <div className="risk-signals">
+                          {report.riskSignals?.map((signal) => (
+                            <span className="risk-signal" key={signal}>
+                              {signal}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {(report.priorityScore ?? 0) > 0 && (
+                        <div className="muted">优先级 {report.priorityScore}</div>
+                      )}
                     </td>
                     <td>{report.reporterName}</td>
                     <td>{report.targetAuthorName}</td>
@@ -246,6 +556,12 @@ export function AdminReportsPage() {
                         </div>
                       )}
                       {report.resolution && <div className="muted">备注：{report.resolution}</div>}
+                      {report.guidance?.status && report.guidance.status !== 'NONE' && (
+                        <div className="muted">{GUIDANCE_LABELS[report.guidance.status]}</div>
+                      )}
+                      {report.appeal?.status && report.appeal.status !== 'NONE' && (
+                        <div className="muted">{APPEAL_LABELS[report.appeal.status]}</div>
+                      )}
                     </td>
                     <td>
                       {report.status === 'PENDING' ? (
@@ -261,7 +577,17 @@ export function AdminReportsPage() {
                           处理
                         </button>
                       ) : (
-                        <span className="muted">已结束</span>
+                        <div className="admin-actions">
+                          {report.status === 'RESOLVED' && (
+                            <button onClick={() => openGuidance(report)}>
+                              {report.guidance?.status === 'INTERNAL' ? 'AI 维护单' : '整改建议'}
+                            </button>
+                          )}
+                          {report.appeal?.status === 'PENDING' && (
+                            <button onClick={() => openAppeal(report)}>处理申诉</button>
+                          )}
+                          <span className="muted">已结束</span>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -348,6 +674,128 @@ export function AdminReportsPage() {
                 disabled={busy}
               >
                 {busy ? '提交中…' : '标记已处理'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {guidanceTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !guidanceBusy && setGuidanceTarget(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="整改建议"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>整改建议 #{guidanceTarget.id}</h2>
+            <div className="report-target">
+              <b>{guidanceTarget.questionTitle}</b>
+              <div className="muted">
+                {TARGET_LABELS[guidanceTarget.targetType]} #{guidanceTarget.targetId} · 被举报人{' '}
+                {guidanceTarget.targetAuthorName}
+              </div>
+              {guidanceTarget.guidance?.status === 'INTERNAL' && (
+                <p className="warn">这是 AI 回答维护单，不会发送给普通用户。</p>
+              )}
+              {guidanceTarget.guidance?.status === 'SENT' && <p className="ok">整改建议已发送给被举报人。</p>}
+            </div>
+            <label>
+              建议内容
+              <textarea
+                aria-label="整改建议内容"
+                rows={5}
+                maxLength={1000}
+                value={guidanceText}
+                onChange={(event) => setGuidanceText(event.target.value)}
+                placeholder="说明可能的问题和修改建议；只会在管理员确认后发送"
+              />
+            </label>
+            {guidanceError && <p className="error">{guidanceError}</p>}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setGuidanceTarget(null)} disabled={guidanceBusy}>
+                关闭
+              </button>
+              {guidanceTarget.guidance?.status !== 'SENT' && (
+                <>
+                  <button type="button" onClick={() => void generateGuidance()} disabled={guidanceBusy}>
+                    {guidanceBusy ? '处理中…' : '生成草稿'}
+                  </button>
+                  <button type="button" onClick={() => void saveGuidance()} disabled={guidanceBusy}>
+                    保存草稿
+                  </button>
+                  {guidanceTarget.guidance?.status !== 'INTERNAL' &&
+                    guidanceTarget.targetAuthorId !== -100 && (
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => void sendGuidance()}
+                        disabled={guidanceBusy || !guidanceText.trim()}
+                      >
+                        发送给被举报人
+                      </button>
+                    )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {appealTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !appealBusy && setAppealTarget(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="处理申诉"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>处理申诉 #{appealTarget.id}</h2>
+            <div className="report-target">
+              <b>{appealTarget.questionTitle}</b>
+              <div className="muted">
+                被举报人 {appealTarget.targetAuthorName} · 原处理：{STATUS_LABELS[appealTarget.status]}
+              </div>
+              <div>申诉理由：{appealTarget.appeal?.reason || '—'}</div>
+              {appealTarget.contentChanged && (
+                <div className="warn">内容在举报后已修改，可结合当前内容判断是否属于误判。</div>
+              )}
+            </div>
+            <label>
+              处理备注（可选）
+              <textarea
+                aria-label="申诉处理备注"
+                rows={3}
+                maxLength={500}
+                value={appealNote}
+                onChange={(event) => setAppealNote(event.target.value)}
+              />
+            </label>
+            {appealError && <p className="error">{appealError}</p>}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setAppealTarget(null)} disabled={appealBusy}>
+                取消
+              </button>
+              <button type="button" onClick={() => void decideAppeal('UPHELD')} disabled={appealBusy}>
+                维持原结论
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void decideAppeal('OVERTURNED')}
+                disabled={appealBusy}
+              >
+                推翻原结论
               </button>
             </div>
           </div>

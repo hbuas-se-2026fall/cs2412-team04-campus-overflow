@@ -9,6 +9,8 @@ import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
 import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
 import com.campusoverflow.qa.api.event.CommentPostedEvent;
 import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.api.event.ReportAppealDecidedEvent;
+import com.campusoverflow.qa.api.event.ReportGuidanceSentEvent;
 import com.campusoverflow.qa.api.event.ReportHandledEvent;
 import com.campusoverflow.reputation.api.event.BadgeAwardedEvent;
 import com.campusoverflow.reputation.api.event.BountyAwardedEvent;
@@ -150,6 +152,25 @@ class NotificationProjectorTest {
 
         // 公开问题对所有人可见，非成员也能收到提及通知。
         assertThat(notifications.byRecipient(2)).hasSize(1);
+    }
+
+    @Test
+    void reportGuidanceAndAppealDecisionNotifyTargetAuthor() {
+        ReportGuidanceSentEvent guidance = new ReportGuidanceSentEvent("e-guidance", NOW, 88, 2, 7,
+                "红黑树插入后为什么必须旋转？", "请删除广告链接");
+        ReportAppealDecidedEvent appeal = new ReportAppealDecidedEvent("e-appeal", NOW.plusSeconds(1),
+                88, 2, 7, "红黑树插入后为什么必须旋转？", "OVERTURNED", "修改后通过");
+
+        projector.on(guidance);
+        projector.on(guidance);
+        projector.on(appeal);
+
+        List<Notification> list = notifications.byRecipient(2);
+        assertThat(list).extracting(Notification::type).containsExactly(
+                NotificationType.MODERATION_GUIDANCE, NotificationType.APPEAL_DECIDED);
+        assertThat(list.get(0).link()).isEqualTo("/appeals/88");
+        assertThat(list.get(0).title()).contains("整改建议", "红黑树插入后为什么必须旋转？");
+        assertThat(list.get(1).title()).contains("申诉已通过");
     }
 
     @Test
