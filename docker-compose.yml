@@ -1,0 +1,76 @@
+# 根目录一键启动配置（D7 答辩与验收默认入口：内置 dev+demo 默认配置，直接 `docker compose up -d --build` 即可运行）。
+# 生产无默认密钥部署请使用：`docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build`
+name: campus-overflow-quickstart
+
+services:
+  mysql:
+    image: mysql:8.0.39
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --ngram-token-size=2               # 中文全文检索（ADR-005）
+      - --innodb-ft-enable-stopword=0
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pwd}
+      MYSQL_DATABASE: campus_overflow
+      MYSQL_USER: campus
+      MYSQL_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
+    ports: ["${MYSQL_PORT:-3306}:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root_dev_pwd}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES:-dev,demo}
+      DB_HOST: mysql
+      DB_USER: campus
+      DB_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
+      REDIS_HOST: redis
+      CO_FIELD_KEY: ${CO_FIELD_KEY:-GB7LwwDgcWpslCMsYtIkTbDrzER+IbjJwhtSu7LPz1I=}
+      CO_FIELD_MAC_KEY: ${CO_FIELD_MAC_KEY:-ZGV2LW1hYy1rZXktMzItYnl0ZXMtZm9yLWRldi1vayE=}
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      CO_AI_ENABLED: ${CO_AI_ENABLED:-false}
+      CO_AI_BASE_URL: ${CO_AI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      CO_AI_MODEL: ${CO_AI_MODEL:-glm-4-flash}
+      CO_AI_API_KEY: ${CO_AI_API_KEY:-}
+      TZ: UTC
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["${BACKEND_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["${WEB_PORT:-80}:80"]
+
+volumes:
+  mysql-data:
+  redis-data:

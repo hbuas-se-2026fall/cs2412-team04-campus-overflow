@@ -149,6 +149,7 @@ jobs:
           CO_FIELD_KEY: ci-placeholder
           CO_FIELD_MAC_KEY: ci-placeholder
         run: |
+          docker compose -f docker-compose.yml config > /dev/null
           docker compose -f deploy/docker-compose.yml config > /dev/null
           docker compose -f deploy/docker-compose.dev.yml config > /dev/null
           # 启用监控 profile 时也必须能解析（GRAFANA_PASSWORD 改为容器内自检，不再阻断解析）
