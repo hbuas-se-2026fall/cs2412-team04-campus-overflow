@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminUsersPage } from './AdminUsersPage';
 import { api } from '../api';
@@ -25,6 +26,7 @@ vi.mock('../api', () => {
       changeRole: vi.fn(),
       disableUser: vi.fn(),
       createStaff: vi.fn(),
+      adminAudit: vi.fn(),
     },
   };
 });
@@ -32,6 +34,7 @@ vi.mock('../api', () => {
 describe('AdminUsersPage 禁用账号', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.adminAudit).mockResolvedValue({ items: [], total: 0, page: 1, size: 20 });
   });
 
   afterEach(() => {
@@ -60,7 +63,11 @@ describe('AdminUsersPage 禁用账号', () => {
     vi.mocked(api.disableUser).mockResolvedValue(undefined);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 
-    render(<AdminUsersPage />);
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByText('SeedUser')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '永久封禁' }));
@@ -89,12 +96,48 @@ describe('AdminUsersPage 禁用账号', () => {
       size: 20,
     });
 
-    render(<AdminUsersPage />);
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
 
     expect(await screen.findByText('TestStudent')).toBeInTheDocument();
     expect(screen.getByText('已禁用')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '永久封禁' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '认证' })).not.toBeInTheDocument();
+  });
+
+  it('AI 系统账号只读，不提供改角色或封禁操作', async () => {
+    vi.mocked(api.adminUsers).mockResolvedValue({
+      items: [
+        {
+          id: -100,
+          maskedUsername: 'ai***nt',
+          displayName: 'AI助教',
+          role: 'AI',
+          verified: true,
+          status: 'ACTIVE',
+          college: null,
+          className: null,
+          createdAt: '2026-11-27T00:00:00Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      size: 20,
+    });
+
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('系统账号')).toBeInTheDocument();
+    expect(screen.getAllByText('AI助教').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('AI助教 的角色')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '永久封禁' })).not.toBeInTheDocument();
   });
 
   it('认证待认证用户时调用 verifyUser 并提示成功', async () => {
@@ -118,7 +161,11 @@ describe('AdminUsersPage 禁用账号', () => {
     });
     vi.mocked(api.verifyUser).mockResolvedValue(undefined);
 
-    render(<AdminUsersPage />);
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
     fireEvent.click(await screen.findByRole('button', { name: '认证' }));
 
     await waitFor(() => expect(api.verifyUser).toHaveBeenCalledWith(3));
@@ -146,7 +193,11 @@ describe('AdminUsersPage 禁用账号', () => {
     });
     vi.mocked(api.changeRole).mockResolvedValue(undefined);
 
-    render(<AdminUsersPage />);
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
     const select = await screen.findByLabelText('SeedUser 的角色');
     fireEvent.change(select, { target: { value: 'TA' } });
     fireEvent.click(screen.getByRole('button', { name: '改角色' }));
@@ -159,7 +210,11 @@ describe('AdminUsersPage 禁用账号', () => {
     vi.mocked(api.adminUsers).mockResolvedValue({ items: [], total: 0, page: 1, size: 20 });
     vi.mocked(api.createStaff).mockResolvedValue({ id: 9 });
 
-    render(<AdminUsersPage />);
+    render(
+      <MemoryRouter>
+        <AdminUsersPage />
+      </MemoryRouter>,
+    );
     fireEvent.change(await screen.findByLabelText('工号'), { target: { value: 'T9001' } });
     fireEvent.change(screen.getByLabelText('姓名'), { target: { value: '测试教师' } });
     fireEvent.change(screen.getByLabelText('邮箱'), { target: { value: 't9001@campus.edu.cn' } });

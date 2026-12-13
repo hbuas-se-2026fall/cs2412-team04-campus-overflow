@@ -16,8 +16,12 @@ import { SearchPage } from './pages/SearchPage';
 import { CourseListPage } from './pages/courses/CourseListPage';
 import { MyCoursesPage } from './pages/courses/MyCoursesPage';
 import { CourseManagePage } from './pages/courses/CourseManagePage';
+import { CourseReportInsightsPage } from './pages/courses/CourseReportInsightsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
+import { AppealPage } from './pages/AppealPage';
 
 function Header() {
   const { me, logout } = useAuth();
@@ -135,6 +139,14 @@ export function App() {
                 </RequireAuth>
               }
             />
+            <Route
+              path="/courses/:id/insights"
+              element={
+                <RequireAuth>
+                  <CourseReportInsightsPage />
+                </RequireAuth>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
@@ -149,10 +161,34 @@ export function App() {
               }
             />
             <Route
+              path="/appeals/:reportId"
+              element={
+                <RequireAuth>
+                  <AppealPage />
+                </RequireAuth>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <RequireAdmin>
                   <AdminUsersPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="/admin/audit"
+              element={
+                <RequireAdmin>
+                  <AdminAuditPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <RequireAdmin>
+                  <AdminReportsPage />
                 </RequireAdmin>
               }
             />

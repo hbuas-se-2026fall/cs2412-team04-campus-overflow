@@ -1,19 +1,23 @@
 # CampusOverflow · 校园问答与声誉平台
 
 TeamX（cs2412-team04）《软件工程》课程项目。基于 Spring Boot + React 的校园问答社区：
-提问、回答、采纳、投票、评论、悬赏、声誉与徽章、中文搜索与相关问题、通知、管理员认证与账号管理。
+提问、回答、采纳、投票、评论、悬赏、声誉与徽章、中文搜索与相关问题、通知、AI 助教自动参考回答（智谱 GLM）、举报审核与账号管理。
 
-![CampusOverflow 首页：问题列表、热门标签与「我要提问」](docs/screenshots/ui/home.png)
+![CampusOverflow 首页：分段排序、我的课程、热门标签与「我要提问」](docs/screenshots/ui/home.png)
 
 ## 界面预览
 
-| 问题详情：投票、采纳、评论与相关问题 | 中文全文搜索：悬赏标记与筛选 |
+| 问题详情：投票、采纳、复制代码与举报 | 中文全文搜索：悬赏标记与筛选 |
 | --- | --- |
 | ![问题详情](docs/screenshots/ui/question-detail.png) | ![中文全文搜索](docs/screenshots/ui/search.png) |
 
 | 声誉档案与徽章墙 | 通知中心 |
 | --- | --- |
 | ![声誉档案与徽章墙](docs/screenshots/ui/reputation.png) | ![通知中心](docs/screenshots/ui/notifications.png) |
+
+### AI 助教自动参考回答（内置智谱 GLM）
+
+![AI 助教参考回答：异步生成、专属免责横幅与防刷护栏](docs/screenshots/ui/ai-answer.png)
 
 ## 1. 技术栈
 

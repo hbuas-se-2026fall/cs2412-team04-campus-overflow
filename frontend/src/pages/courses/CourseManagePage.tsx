@@ -127,7 +127,10 @@ export function CourseManagePage() {
     <div className="form-page">
       <div className="page-head">
         <h1>课程成员管理</h1>
-        <Link to="/courses">返回课程列表 →</Link>
+        <div className="actions">
+          <Link to={`/courses/${courseId}/insights`}>举报趋势与 FAQ →</Link>
+          <Link to="/courses">返回课程列表 →</Link>
+        </div>
       </div>
 
       {notice && <p className="ok">{notice}</p>}

@@ -71,6 +71,29 @@ class UserTest {
     }
 
     @Test
+    void systemAiAccountCannotBeCreatedOrMutated() {
+        assertThatThrownBy(() -> User.createStaff(admin, "AI9001", "AI助教", "ai@campus.edu", "h",
+                Role.AI, null, NOW))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
+
+        User ai = User.reconstitute(-100L, "ai_assistant", "AI助教", "ai-assistant@system.local", "h",
+                Role.AI, UserStatus.ACTIVE, true, null, null, NOW, 0);
+        assertThatThrownBy(() -> ai.changeRole(admin, Role.STUDENT))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
+        assertThatThrownBy(() -> ai.disable(admin))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
+
+        User normal = newStudent();
+        normal.assignId(10);
+        assertThatThrownBy(() -> normal.changeRole(admin, Role.AI))
+                .isInstanceOf(BusinessRuleException.class)
+                .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo("ID-1016"));
+    }
+
+    @Test
     void passwordPolicyRequiresLettersAndDigits() {
         assertThatThrownBy(() -> PasswordPolicy.validate("short1")).isInstanceOf(BusinessRuleException.class);
         assertThatThrownBy(() -> PasswordPolicy.validate("onlyletters")).isInstanceOf(BusinessRuleException.class);

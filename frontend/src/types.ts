@@ -1,4 +1,4 @@
-export type Role = 'STUDENT' | 'TA' | 'TEACHER' | 'ADMIN';
+export type Role = 'STUDENT' | 'TA' | 'TEACHER' | 'ADMIN' | 'AI';
 
 /** 课程（发布语言 CourseView）。myRole 为 null 表示尚未加入该课程。 */
 export interface Course {
@@ -48,6 +48,18 @@ export interface Me {
 }
 
 /** 管理员用户视图（后端 UserView）：学号/工号已脱敏。 */
+/** 管理端审计日志条目（只读）。 */
+export interface AuditEntry {
+  id: number;
+  createdAt: string;
+  action: string;
+  actorId: number | null;
+  actorName: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  detail: string | null;
+}
+
 export interface AdminUser {
   id: number;
   maskedUsername: string;
@@ -92,6 +104,8 @@ export interface Answer {
   endorsedBy?: Author;
   myVote: number;
   canEdit: boolean;
+  /** AI 助教生成的回答：展示标识，且不接受采纳/认证。 */
+  aiGenerated?: boolean;
   createdAt: string;
   comments: Comment[];
 }
@@ -171,6 +185,190 @@ export interface Bounty {
   expiresAt: string;
   winnerId?: number | null;
   answerId?: number | null;
+}
+
+export type ReportTargetType = 'QUESTION' | 'ANSWER' | 'COMMENT';
+export type ReportReason = 'SPAM' | 'ABUSE' | 'OFF_TOPIC' | 'OTHER';
+export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
+export type AiAdviceStatus = 'PENDING' | 'READY' | 'FAILED' | 'SKIPPED';
+export type AiRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type AiAdviceFeedback = 'NONE' | 'ACCEPTED' | 'OVERRIDDEN';
+export type GuidanceStatus = 'NONE' | 'DRAFT' | 'APPROVED' | 'SENT' | 'INTERNAL';
+export type AppealStatus = 'NONE' | 'PENDING' | 'UPHELD' | 'OVERTURNED';
+
+export interface GuidanceView {
+  status: GuidanceStatus;
+  text: string | null;
+  source: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  generatedAt: string | null;
+  approvedBy: number | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  sentAt: string | null;
+}
+
+export interface AppealView {
+  status: AppealStatus;
+  reason: string | null;
+  requestedAt: string | null;
+  decidedBy: number | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
+export interface AppealContextView {
+  reportId: number;
+  targetType: ReportTargetType;
+  targetId: number;
+  questionId: number;
+  questionTitle: string;
+  status: ReportStatus;
+  reason: ReportReason;
+  resolution: string | null;
+  handledAt: string | null;
+  contentExcerpt: string;
+  contentChanged: boolean;
+  currentContentExcerpt: string | null;
+  guidance: GuidanceView | null;
+  appeal: AppealView;
+}
+
+/** AI 建议只读视图，仅作管理员参考；不包含任何自动处理动作。 */
+export interface AiAdviceView {
+  status: AiAdviceStatus;
+  suggestedReason: ReportReason | null;
+  riskLevel: AiRiskLevel | null;
+  confidence: number | null;
+  summary: string | null;
+  evidence: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  generatedAt: string | null;
+  feedback: AiAdviceFeedback;
+  feedbackBy: number | null;
+  feedbackByName: string | null;
+  feedbackAt: string | null;
+  feedbackNote: string | null;
+}
+
+/** 管理端举报队列视图（后端 ReportView） */
+export interface ReportPrecheck {
+  alreadyPending: boolean;
+  sameTargetPendingCount: number;
+}
+
+export interface ReportSelfCheck {
+  available: boolean;
+  cached: boolean;
+  suggestedReason: ReportReason | null;
+  riskLevel: AiRiskLevel | null;
+  confidence: number | null;
+  summary: string | null;
+  evidence: string | null;
+  model: string | null;
+  promptVersion: string | null;
+}
+
+export interface ReportTopTarget {
+  questionId: number;
+  questionTitle: string;
+  reportCount: number;
+}
+
+export interface ReportReasonStat {
+  reason: string;
+  total: number;
+  resolved: number;
+  dismissed: number;
+}
+
+export interface CourseReportReasonTrend {
+  reason: ReportReason;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+}
+
+export interface CourseReportTrend {
+  days: number;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+  reasons: CourseReportReasonTrend[];
+  topQuestions: { questionId: number; questionTitle: string; reportCount: number }[];
+}
+
+export interface CourseReportDraft {
+  text: string;
+  source: string;
+  model: string;
+}
+
+export interface ReportCluster {
+  reportCount: number;
+  reportIds: number[];
+  questionTitles: string[];
+  reasons: ReportReason[];
+  riskLevel: AiRiskLevel;
+  keywords: string[];
+}
+
+export interface ReportStatsView {
+  days: number;
+  total: number;
+  pending: number;
+  resolved: number;
+  dismissed: number;
+  byReason: Record<string, number>;
+  reasonStats: ReportReasonStat[];
+  avgHandlingMinutes: number | null;
+  aiReady: number;
+  aiFailed: number;
+  aiAccepted: number;
+  aiOverridden: number;
+  topTargets: ReportTopTarget[];
+}
+
+/** 管理员周报汇总（只读文本，管理员自行复制发布）。 */
+export interface ReportWeeklyReport {
+  days: number;
+  text: string;
+  source: string;
+}
+
+export interface ReportView {
+  id: number;
+  targetType: ReportTargetType;
+  targetId: number;
+  questionId: number;
+  questionTitle: string;
+  reporterId: number;
+  reporterName: string;
+  targetAuthorId: number;
+  targetAuthorName: string;
+  reason: ReportReason;
+  detail: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  handledBy: number | null;
+  handledByName: string | null;
+  handledAt: string | null;
+  resolution: string | null;
+  contentExcerpt?: string | null;
+  contentChanged?: boolean;
+  currentContentExcerpt?: string | null;
+  priorityScore?: number;
+  sameTargetPendingCount?: number;
+  recentReportCount?: number;
+  riskSignals?: string[];
+  aiAdvice?: AiAdviceView | null;
+  guidance?: GuidanceView | null;
+  appeal?: AppealView | null;
 }
 
 /** 管理端对账结果：声誉账户值 vs 账本求和（后端 ReconciliationService.Mismatch） */

@@ -171,6 +171,9 @@ function typeLabel(type: string): string {
     MENTIONED: '[提及]',
     BOUNTY_AWARDED: '[悬赏]',
     BADGE_AWARDED: '[徽章]',
+    REPORT_HANDLED: '[举报]',
+    MODERATION_GUIDANCE: '[整改]',
+    APPEAL_DECIDED: '[申诉]',
   };
   return map[type] ?? '[通知]';
 }

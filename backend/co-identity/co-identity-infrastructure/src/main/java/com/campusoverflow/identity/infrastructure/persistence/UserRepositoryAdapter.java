@@ -6,6 +6,7 @@ import com.campusoverflow.identity.domain.UserStatus;
 import com.campusoverflow.identity.infrastructure.crypto.FieldEncryptor;
 import com.campusoverflow.shared.page.PageRequest;
 import com.campusoverflow.shared.page.PageResult;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -91,7 +92,10 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     private User toDomain(UserJpaEntity e) {
-        return User.reconstitute(e.getId(), e.getUsername(), e.getDisplayName(), encryptor.decrypt(e.getEmailCipher()),
+        // AI 助教是离线内置账号，email_cipher 存的是占位串而非 AES 密文，跳过解密避免详情页展示作者时崩溃。
+        String email = SystemAccounts.isAi(e.getId())
+                ? "ai-assistant@system.local" : encryptor.decrypt(e.getEmailCipher());
+        return User.reconstitute(e.getId(), e.getUsername(), e.getDisplayName(), email,
                 e.getPasswordHash(), e.getRole(), UserStatus.valueOf(e.getStatus()), e.isVerified(), e.getCollege(),
                 e.getClassName(), e.getCreatedAt(), e.getVersion());
     }

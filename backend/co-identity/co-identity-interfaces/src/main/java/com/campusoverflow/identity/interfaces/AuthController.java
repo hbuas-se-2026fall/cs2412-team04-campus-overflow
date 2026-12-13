@@ -7,6 +7,7 @@ import com.campusoverflow.identity.application.RegisterUserCommand;
 import com.campusoverflow.identity.application.UserQueryService;
 import com.campusoverflow.identity.domain.Usernames;
 import com.campusoverflow.identity.application.UserRegistrationService;
+import com.campusoverflow.shared.domain.UnauthorizedException;
 import com.campusoverflow.shared.security.Actor;
 import com.campusoverflow.shared.security.ActorAware;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -95,6 +97,10 @@ public class AuthController {
         try {
             auth = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(req.username(), req.password()));
+        } catch (DisabledException e) {
+            // D-02：禁用=永久封禁；登录时给出明确原因，不能伪装成密码错误。
+            authAudit.loginFailed(req.username(), "DISABLED");
+            throw new UnauthorizedException("AUTH-401", "账号已被禁用");
         } catch (AuthenticationException e) {
             throttle.recordFailure(canonicalUsername);
             authAudit.loginFailed(req.username(), e.getClass().getSimpleName());

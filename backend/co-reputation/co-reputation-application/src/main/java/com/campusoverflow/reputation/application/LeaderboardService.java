@@ -9,6 +9,7 @@ import com.campusoverflow.reputation.domain.ReputationAccount;
 import com.campusoverflow.reputation.domain.ReputationAccountRepository;
 import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.event.ProcessedEventStore;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,6 +56,10 @@ public class LeaderboardService {
     @EventListener
     @Transactional
     public void on(ReputationChangedEvent e) {
+        // AI 助教账号不写周/月/学期榜 ZSET（Q-AI 护栏）。
+        if (SystemAccounts.isAi(e.userId())) {
+            return;
+        }
         if (!processed.markProcessed(e.eventId(), "reputation.leaderboard")) {
             return;
         }
@@ -110,7 +115,9 @@ public class LeaderboardService {
         if (period == LeaderboardPeriod.ALL) {
             return viewsOf(accounts.topByReputation(size));
         }
-        List<LeaderboardStore.Entry> entries = store.top(period, clock.instant(), size);
+        List<LeaderboardStore.Entry> entries = store.top(period, clock.instant(), size).stream()
+                .filter(entry -> !SystemAccounts.isAi(entry.userId()))
+                .toList();
         if (entries.isEmpty()) {
             return List.of();
         }
@@ -128,14 +135,18 @@ public class LeaderboardService {
 
     /** 总榜：分数取账户的累计声誉值。 */
     private List<LeaderboardEntryView> viewsOf(List<ReputationAccount> topAccounts) {
-        if (topAccounts.isEmpty()) {
+        // AI 助教账号不进总榜（Q-AI 护栏）。
+        List<ReputationAccount> visible = topAccounts.stream()
+                .filter(account -> !SystemAccounts.isAi(account.userId()))
+                .toList();
+        if (visible.isEmpty()) {
             return List.of();
         }
         Map<Long, UserSummary> users = identity.findUsers(
-                topAccounts.stream().map(ReputationAccount::userId).toList());
-        List<LeaderboardEntryView> views = new ArrayList<>(topAccounts.size());
+                visible.stream().map(ReputationAccount::userId).toList());
+        List<LeaderboardEntryView> views = new ArrayList<>(visible.size());
         int rank = 1;
-        for (ReputationAccount account : topAccounts) {
+        for (ReputationAccount account : visible) {
             UserSummary user = users.get(account.userId());
             views.add(new LeaderboardEntryView(rank++, account.userId(), displayNameOf(user),
                     user != null && user.verified(), account.reputation()));
