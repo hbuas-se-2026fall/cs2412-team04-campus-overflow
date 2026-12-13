@@ -79,6 +79,13 @@ GET /api/v1/admin/audit?page=1&size=20
 | `AI_ADVICE_FAILED` | AI 建议失败 |
 | `AI_ADVICE_ACCEPTED` | 采纳 AI 建议 |
 | `AI_ADVICE_OVERRIDDEN` | 推翻 AI 建议 |
+| `AI_ADVICE_BACKFILL_QUEUED` | 排队补 AI 建议 |
+| `GUIDANCE_GENERATED` | 生成整改建议 |
+| `GUIDANCE_DRAFTED` | 编辑整改建议 |
+| `GUIDANCE_SENT` | 发送整改建议 |
+| `REPORT_APPEALED` | 提交举报申诉 |
+| `APPEAL_UPHELD` | 维持申诉原结论 |
+| `APPEAL_OVERTURNED` | 推翻申诉原结论 |
 | `COURSE_ROLE_ASSIGNED` | 课程角色任命 |
 | `COURSE_TEACHER_TRANSFERRED` | 课程教师改派 |
 | `COURSE_MEMBER_REMOVED` | 移除课程成员 |

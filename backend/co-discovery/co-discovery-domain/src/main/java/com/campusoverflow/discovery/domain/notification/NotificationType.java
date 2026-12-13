@@ -7,5 +7,7 @@ public enum NotificationType {
     MENTIONED,
     BOUNTY_AWARDED,
     BADGE_AWARDED,
-    REPORT_HANDLED
+    REPORT_HANDLED,
+    MODERATION_GUIDANCE,
+    APPEAL_DECIDED
 }

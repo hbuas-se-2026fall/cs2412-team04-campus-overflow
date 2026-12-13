@@ -95,6 +95,64 @@ class ReportTest {
     }
 
     @Test
+    void guidanceMustBeApprovedBeforeSending() {
+        Actor author = new Actor(3, "被举报人", Role.STUDENT);
+        Report report = open(ReportTargetType.ANSWER, 9, ReportReason.SPAM, null);
+        report.handle(ADMIN, true, "已处理", NOW.plusSeconds(1));
+
+        report.applyGuidanceDraft("请删除广告链接", "TEMPLATE", "RULE_V1", "g1", NOW.plusSeconds(2));
+        assertThat(report.guidance().status()).isEqualTo(GuidanceStatus.DRAFT);
+        assertThat(report.guidance().approvedBy()).isNull();
+
+        report.approveGuidance(ADMIN, "请删除广告链接并补充说明", NOW.plusSeconds(3));
+        assertThat(report.guidance().status()).isEqualTo(GuidanceStatus.APPROVED);
+        assertThat(report.guidance().approvedBy()).isEqualTo(1);
+
+        report.markGuidanceSent(ADMIN, NOW.plusSeconds(4));
+        assertThat(report.guidance().status()).isEqualTo(GuidanceStatus.SENT);
+        assertThat(report.guidance().sentAt()).isEqualTo(NOW.plusSeconds(4));
+        assertThat(author.userId()).isEqualTo(report.targetAuthorId());
+    }
+
+    @Test
+    void aiAnswerGuidanceIsInternalAndCannotBeSentToUser() {
+        Report report = open(ReportTargetType.ANSWER, 9, ReportReason.OTHER, null);
+        report.handle(ADMIN, true, "已处理", NOW.plusSeconds(1));
+        // 用 AI 系统账号作为被举报人。
+        Report aiReport = Report.open(ReportTargetType.ANSWER, 9, 7, "问题标题足够长", 2, -100,
+                ReportReason.OTHER, null, HASH, EXCERPT, NOW);
+        aiReport.handle(ADMIN, true, "已处理", NOW.plusSeconds(1));
+        aiReport.applyGuidanceDraft("请更新知识库", "TEMPLATE", "RULE_V1", "g1", NOW.plusSeconds(2));
+
+        assertThat(aiReport.guidance().status()).isEqualTo(GuidanceStatus.INTERNAL);
+        assertThatThrownBy(() -> aiReport.approveGuidance(ADMIN, "不能发送", NOW.plusSeconds(3)))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> aiReport.markGuidanceSent(ADMIN, NOW.plusSeconds(3)))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(report.guidance().status()).isEqualTo(GuidanceStatus.NONE);
+    }
+
+    @Test
+    void targetAuthorCanAppealOnceAndAdminDecides() {
+        Actor author = new Actor(3, "被举报人", Role.STUDENT);
+        Actor stranger = new Actor(4, "路人", Role.STUDENT);
+        Report report = open(ReportTargetType.ANSWER, 9, ReportReason.ABUSE, null);
+        report.handle(ADMIN, true, "已处理", NOW.plusSeconds(1));
+
+        assertThatThrownBy(() -> report.requestAppeal(stranger, "不是我", NOW.plusSeconds(2)))
+                .isInstanceOf(ForbiddenException.class);
+        report.requestAppeal(author, "已修改并补充来源", NOW.plusSeconds(2));
+        assertThat(report.appeal().status()).isEqualTo(AppealStatus.PENDING);
+        assertThatThrownBy(() -> report.requestAppeal(author, "再次申诉", NOW.plusSeconds(3)))
+                .isInstanceOf(ConflictException.class);
+
+        report.decideAppeal(ADMIN, true, "修改后可以恢复", NOW.plusSeconds(4));
+        assertThat(report.appeal().status()).isEqualTo(AppealStatus.OVERTURNED);
+        assertThat(report.appeal().decidedBy()).isEqualTo(1);
+        assertThat(report.appeal().decisionNote()).isEqualTo("修改后可以恢复");
+    }
+
+    @Test
     void adviceFailureDoesNotChangeReportStatusAndFeedbackRequiresReady() {
         Report report = open(ReportTargetType.ANSWER, 9, ReportReason.SPAM, null);
 

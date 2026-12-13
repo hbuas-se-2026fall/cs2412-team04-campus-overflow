@@ -18,6 +18,7 @@ vi.mock('../api', () => {
     ApiError,
     api: {
       adminReports: vi.fn(),
+      adminReportStats: vi.fn(),
       handleReport: vi.fn(),
       feedbackReportAdvice: vi.fn(),
     },
@@ -52,7 +53,24 @@ const renderPage = () =>
   );
 
 describe('AdminReportsPage 举报审核台', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.adminReportStats).mockResolvedValue({
+      days: 7,
+      total: 0,
+      pending: 0,
+      resolved: 0,
+      dismissed: 0,
+      byReason: {},
+      reasonStats: [],
+      avgHandlingMinutes: null,
+      aiReady: 0,
+      aiFailed: 0,
+      aiAccepted: 0,
+      aiOverridden: 0,
+      topTargets: [],
+    });
+  });
 
   it('展示待处理举报并可处理', async () => {
     vi.mocked(api.adminReports).mockResolvedValue({ items: [report], total: 1, page: 1, size: 20 });
@@ -123,7 +141,7 @@ describe('AdminReportsPage 举报审核台', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '已处理' }));
 
-    await waitFor(() => expect(api.adminReports).toHaveBeenCalledWith(1, 20, 'RESOLVED'));
+    await waitFor(() => expect(api.adminReports).toHaveBeenCalledWith(1, 20, 'RESOLVED', 'time'));
   });
 
   it('加载失败显示重试', async () => {

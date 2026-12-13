@@ -3,6 +3,8 @@ package com.campusoverflow.qa.infrastructure.persistence;
 import com.campusoverflow.qa.domain.AiAdviceFeedback;
 import com.campusoverflow.qa.domain.AiAdviceStatus;
 import com.campusoverflow.qa.domain.AiRiskLevel;
+import com.campusoverflow.qa.domain.AppealStatus;
+import com.campusoverflow.qa.domain.GuidanceStatus;
 import com.campusoverflow.qa.domain.ReportReason;
 import com.campusoverflow.qa.domain.ReportStatus;
 import com.campusoverflow.qa.domain.ReportTargetType;
@@ -116,6 +118,53 @@ public class ReportJpaEntity {
     @Column(name = "ai_feedback_note", length = 500)
     private String aiFeedbackNote;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "guidance_status", nullable = false, length = 16)
+    private GuidanceStatus guidanceStatus;
+
+    @Column(name = "guidance_text", length = 1000)
+    private String guidanceText;
+
+    @Column(name = "guidance_source", length = 100)
+    private String guidanceSource;
+
+    @Column(name = "guidance_model", length = 100)
+    private String guidanceModel;
+
+    @Column(name = "guidance_prompt_version", length = 50)
+    private String guidancePromptVersion;
+
+    @Column(name = "guidance_generated_at")
+    private Instant guidanceGeneratedAt;
+
+    @Column(name = "guidance_approved_by")
+    private Long guidanceApprovedBy;
+
+    @Column(name = "guidance_approved_at")
+    private Instant guidanceApprovedAt;
+
+    @Column(name = "guidance_sent_at")
+    private Instant guidanceSentAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "appeal_status", nullable = false, length = 16)
+    private AppealStatus appealStatus;
+
+    @Column(name = "appeal_reason", length = 1000)
+    private String appealReason;
+
+    @Column(name = "appeal_requested_at")
+    private Instant appealRequestedAt;
+
+    @Column(name = "appeal_decided_by")
+    private Long appealDecidedBy;
+
+    @Column(name = "appeal_decided_at")
+    private Instant appealDecidedAt;
+
+    @Column(name = "appeal_decision_note", length = 500)
+    private String appealDecisionNote;
+
     @Version
     private long version;
 
@@ -139,6 +188,8 @@ public class ReportJpaEntity {
         this.createdAt = createdAt;
         this.aiAdviceStatus = AiAdviceStatus.PENDING;
         this.aiFeedback = AiAdviceFeedback.NONE;
+        this.guidanceStatus = GuidanceStatus.NONE;
+        this.appealStatus = AppealStatus.NONE;
     }
 
     public Long getId() { return id; }
@@ -189,4 +240,38 @@ public class ReportJpaEntity {
     public void setAiFeedbackAt(Instant aiFeedbackAt) { this.aiFeedbackAt = aiFeedbackAt; }
     public String getAiFeedbackNote() { return aiFeedbackNote; }
     public void setAiFeedbackNote(String aiFeedbackNote) { this.aiFeedbackNote = aiFeedbackNote; }
+
+    public GuidanceStatus getGuidanceStatus() { return guidanceStatus; }
+    public void setGuidanceStatus(GuidanceStatus guidanceStatus) { this.guidanceStatus = guidanceStatus; }
+    public String getGuidanceText() { return guidanceText; }
+    public void setGuidanceText(String guidanceText) { this.guidanceText = guidanceText; }
+    public String getGuidanceSource() { return guidanceSource; }
+    public void setGuidanceSource(String guidanceSource) { this.guidanceSource = guidanceSource; }
+    public String getGuidanceModel() { return guidanceModel; }
+    public void setGuidanceModel(String guidanceModel) { this.guidanceModel = guidanceModel; }
+    public String getGuidancePromptVersion() { return guidancePromptVersion; }
+    public void setGuidancePromptVersion(String guidancePromptVersion) {
+        this.guidancePromptVersion = guidancePromptVersion;
+    }
+    public Instant getGuidanceGeneratedAt() { return guidanceGeneratedAt; }
+    public void setGuidanceGeneratedAt(Instant guidanceGeneratedAt) { this.guidanceGeneratedAt = guidanceGeneratedAt; }
+    public Long getGuidanceApprovedBy() { return guidanceApprovedBy; }
+    public void setGuidanceApprovedBy(Long guidanceApprovedBy) { this.guidanceApprovedBy = guidanceApprovedBy; }
+    public Instant getGuidanceApprovedAt() { return guidanceApprovedAt; }
+    public void setGuidanceApprovedAt(Instant guidanceApprovedAt) { this.guidanceApprovedAt = guidanceApprovedAt; }
+    public Instant getGuidanceSentAt() { return guidanceSentAt; }
+    public void setGuidanceSentAt(Instant guidanceSentAt) { this.guidanceSentAt = guidanceSentAt; }
+
+    public AppealStatus getAppealStatus() { return appealStatus; }
+    public void setAppealStatus(AppealStatus appealStatus) { this.appealStatus = appealStatus; }
+    public String getAppealReason() { return appealReason; }
+    public void setAppealReason(String appealReason) { this.appealReason = appealReason; }
+    public Instant getAppealRequestedAt() { return appealRequestedAt; }
+    public void setAppealRequestedAt(Instant appealRequestedAt) { this.appealRequestedAt = appealRequestedAt; }
+    public Long getAppealDecidedBy() { return appealDecidedBy; }
+    public void setAppealDecidedBy(Long appealDecidedBy) { this.appealDecidedBy = appealDecidedBy; }
+    public Instant getAppealDecidedAt() { return appealDecidedAt; }
+    public void setAppealDecidedAt(Instant appealDecidedAt) { this.appealDecidedAt = appealDecidedAt; }
+    public String getAppealDecisionNote() { return appealDecisionNote; }
+    public void setAppealDecisionNote(String appealDecisionNote) { this.appealDecisionNote = appealDecisionNote; }
 }

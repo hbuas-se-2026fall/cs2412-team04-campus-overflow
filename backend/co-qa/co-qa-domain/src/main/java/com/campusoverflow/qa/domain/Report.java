@@ -5,6 +5,7 @@ import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.domain.ForbiddenException;
 import com.campusoverflow.shared.domain.Guard;
 import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -23,6 +24,8 @@ public class Report {
     private static final int MAX_MODEL = 100;
     private static final int MAX_PROMPT_VERSION = 50;
     private static final int MAX_EXCERPT = 1000;
+    private static final int MAX_GUIDANCE = 1000;
+    private static final int MAX_APPEAL = 1000;
 
     private Long id;
     private final ReportTargetType targetType;
@@ -42,11 +45,14 @@ public class Report {
     private final Instant createdAt;
     private final long version;
     private AiAdvice aiAdvice;
+    private ReportGuidance guidance;
+    private ReportAppeal appeal;
 
     private Report(Long id, ReportTargetType targetType, long targetId, long questionId, String questionTitle,
                    long reporterId, long targetAuthorId, ReportReason reason, String detail,
                    String contentHash, String contentExcerpt, ReportStatus status, Long handledBy,
-                   Instant handledAt, String resolution, Instant createdAt, long version, AiAdvice aiAdvice) {
+                   Instant handledAt, String resolution, Instant createdAt, long version, AiAdvice aiAdvice,
+                   ReportGuidance guidance, ReportAppeal appeal) {
         this.id = id;
         this.targetType = Objects.requireNonNull(targetType);
         this.targetId = targetId;
@@ -65,6 +71,8 @@ public class Report {
         this.createdAt = Objects.requireNonNull(createdAt);
         this.version = version;
         this.aiAdvice = Objects.requireNonNull(aiAdvice);
+        this.guidance = Objects.requireNonNull(guidance);
+        this.appeal = Objects.requireNonNull(appeal);
     }
 
     public static Report open(ReportTargetType targetType, long targetId, long questionId, String questionTitle,
@@ -81,17 +89,18 @@ public class Report {
         String excerpt = Guard.requireText(contentExcerpt, 1, MAX_EXCERPT, "QA-1024", "内容快照");
         return new Report(null, targetType, targetId, questionId, title, reporterId, targetAuthorId,
                 reason, normalizedDetail(detail), hash, excerpt, ReportStatus.PENDING, null, null, null,
-                Objects.requireNonNull(now), 0, AiAdvice.pending());
+                Objects.requireNonNull(now), 0, AiAdvice.pending(), ReportGuidance.none(), ReportAppeal.none());
     }
 
     public static Report reconstitute(Long id, ReportTargetType targetType, long targetId, long questionId,
                                       String questionTitle, long reporterId, long targetAuthorId,
                                       ReportReason reason, String detail, String contentHash, String contentExcerpt,
                                       ReportStatus status, Long handledBy, Instant handledAt, String resolution,
-                                      Instant createdAt, long version, AiAdvice aiAdvice) {
+                                      Instant createdAt, long version, AiAdvice aiAdvice,
+                                      ReportGuidance guidance, ReportAppeal appeal) {
         return new Report(id, targetType, targetId, questionId, questionTitle, reporterId, targetAuthorId,
                 reason, detail, contentHash, contentExcerpt, status, handledBy, handledAt, resolution, createdAt,
-                version, aiAdvice);
+                version, aiAdvice, guidance, appeal);
     }
 
     /**
@@ -118,7 +127,8 @@ public class Report {
      */
     public void applyAiAdvice(ReportReason suggestedReason, AiRiskLevel riskLevel, double confidence,
                               String summary, String evidence, String model, String promptVersion, Instant now) {
-        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+        // 只拒绝覆盖已经展示过的 READY；历史 SKIPPED/FAILED 允许管理员批量补建议。
+        if (aiAdvice.status() == AiAdviceStatus.READY) {
             return;
         }
         if (suggestedReason == null || riskLevel == null) {
@@ -134,7 +144,7 @@ public class Report {
 
     /** AI 建议生成失败；失败只影响建议本身，不改变举报状态。 */
     public void failAiAdvice(String model, String promptVersion, Instant now) {
-        if (aiAdvice.status() != AiAdviceStatus.PENDING) {
+        if (aiAdvice.status() == AiAdviceStatus.READY) {
             return;
         }
         this.aiAdvice = AiAdvice.failed(optionalText(model, MAX_MODEL, "QA-1025", "AI 模型"),
@@ -155,6 +165,87 @@ public class Report {
         }
         this.aiAdvice = aiAdvice.withFeedback(feedback, actor.userId(),
                 optionalText(note, MAX_TEXT, "QA-1023", "反馈说明"), Objects.requireNonNull(now));
+    }
+
+    /** 管理员生成整改建议草稿；只有 RESOLVED 举报可生成，AI 回答转为内部维护单。 */
+    public void applyGuidanceDraft(String text, String source, String model, String promptVersion, Instant now) {
+        if (status != ReportStatus.RESOLVED) {
+            throw new BusinessRuleException("QA-1026", "只有已处理的举报可以生成整改建议");
+        }
+        if (guidance.status() == GuidanceStatus.SENT) {
+            throw new BusinessRuleException("QA-1026", "整改建议已经发送，不能重新生成");
+        }
+        String body = requiredText(text, MAX_GUIDANCE, "QA-1026", "整改建议");
+        boolean internal = SystemAccounts.isAi(targetAuthorId);
+        this.guidance = new ReportGuidance(internal ? GuidanceStatus.INTERNAL : GuidanceStatus.DRAFT, body,
+                optionalText(source, MAX_MODEL, "QA-1026", "建议来源"),
+                optionalText(model, MAX_MODEL, "QA-1026", "建议模型"),
+                optionalText(promptVersion, MAX_PROMPT_VERSION, "QA-1026", "prompt 版本"),
+                Objects.requireNonNull(now), null, null, null);
+    }
+
+    /** 管理员确认整改建议；不会自动发送，仍需显式 send。 */
+    public void approveGuidance(Actor actor, String text, Instant now) {
+        requireAdmin(actor);
+        if (status != ReportStatus.RESOLVED) {
+            throw new BusinessRuleException("QA-1026", "只有已处理的举报可以确认整改建议");
+        }
+        if (SystemAccounts.isAi(targetAuthorId)) {
+            throw new BusinessRuleException("QA-1026", "AI 回答维护单不支持发送给用户");
+        }
+        if (guidance.status() == GuidanceStatus.SENT) {
+            throw new BusinessRuleException("QA-1026", "整改建议已经发送");
+        }
+        String body = requiredText(text, MAX_GUIDANCE, "QA-1026", "整改建议");
+        this.guidance = new ReportGuidance(GuidanceStatus.APPROVED, body, guidance.source(), guidance.model(),
+                guidance.promptVersion(), guidance.generatedAt(), actor.userId(), Objects.requireNonNull(now),
+                null);
+    }
+
+    /** 管理员确认后发送整改建议；通知事件由应用层发布。 */
+    public void markGuidanceSent(Actor actor, Instant now) {
+        requireAdmin(actor);
+        if (SystemAccounts.isAi(targetAuthorId)) {
+            throw new BusinessRuleException("QA-1026", "AI 回答维护单不发送给普通用户");
+        }
+        if (guidance.status() != GuidanceStatus.APPROVED) {
+            throw new BusinessRuleException("QA-1026", "整改建议尚未确认，不能发送");
+        }
+        this.guidance = new ReportGuidance(GuidanceStatus.SENT, guidance.text(), guidance.source(),
+                guidance.model(), guidance.promptVersion(), guidance.generatedAt(), guidance.approvedBy(),
+                guidance.approvedAt(), Objects.requireNonNull(now));
+    }
+
+    /** 被举报人申诉或“修改后申请复核”；同一举报只允许一次。 */
+    public void requestAppeal(Actor actor, String reason, Instant now) {
+        if (actor.userId() != targetAuthorId) {
+            throw new ForbiddenException("QA-3009", "只有被举报人可以申诉");
+        }
+        if (status != ReportStatus.RESOLVED) {
+            throw new BusinessRuleException("QA-1027", "只有已处理的举报可以申诉");
+        }
+        if (appeal.status() != AppealStatus.NONE) {
+            throw new ConflictException("QA-2006", "该举报已经申诉过");
+        }
+        String text = requiredText(reason, MAX_APPEAL, "QA-1027", "申诉理由");
+        this.appeal = new ReportAppeal(AppealStatus.PENDING, text, Objects.requireNonNull(now), null, null, null);
+    }
+
+    /** 管理员处理申诉：维持原结论或推翻。 */
+    public void decideAppeal(Actor actor, boolean overturn, String note, Instant now) {
+        requireAdmin(actor);
+        if (appeal.status() != AppealStatus.PENDING) {
+            throw new BusinessRuleException("QA-1027", "申诉不在待处理状态");
+        }
+        this.appeal = new ReportAppeal(overturn ? AppealStatus.OVERTURNED : AppealStatus.UPHELD,
+                appeal.reason(), appeal.requestedAt(), actor.userId(), Objects.requireNonNull(now),
+                optionalText(note, MAX_TEXT, "QA-1023", "申诉处理备注"));
+    }
+
+    private static void requireAdmin(Actor actor) {
+        if (!actor.isAdmin()) {
+            throw new ForbiddenException("QA-3008", "只有管理员可以处理举报");
+        }
     }
 
     private static String normalizedDetail(String value) {
@@ -206,4 +297,6 @@ public class Report {
     public Instant createdAt() { return createdAt; }
     public long version() { return version; }
     public AiAdvice aiAdvice() { return aiAdvice; }
+    public ReportGuidance guidance() { return guidance; }
+    public ReportAppeal appeal() { return appeal; }
 }

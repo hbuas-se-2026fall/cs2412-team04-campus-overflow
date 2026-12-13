@@ -13,11 +13,14 @@ vi.mock('../api', () => {
       this.code = code;
     }
   }
-  return { ApiError, api: { createReport: vi.fn() } };
+  return { ApiError, api: { createReport: vi.fn(), precheckReport: vi.fn() } };
 });
 
 describe('ReportButton 举报入口', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.precheckReport).mockResolvedValue({ alreadyPending: false, sameTargetPendingCount: 1 });
+  });
 
   it('提交原因与说明并显示已举报', async () => {
     vi.mocked(api.createReport).mockResolvedValue({ id: 1 });
@@ -37,6 +40,16 @@ describe('ReportButton 举报入口', () => {
       }),
     );
     expect(await screen.findByRole('button', { name: '已举报' })).toBeDisabled();
+  });
+
+  it('已有待处理举报时提示并禁止重复提交', async () => {
+    vi.mocked(api.precheckReport).mockResolvedValue({ alreadyPending: true, sameTargetPendingCount: 2 });
+    render(<ReportButton targetType="ANSWER" targetId={9} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '举报' }));
+
+    expect(await screen.findByText(/已经举报过该内容/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '提交举报' })).toBeDisabled();
   });
 
   it('失败时保留弹窗并显示错误', async () => {
