@@ -195,7 +195,22 @@ GitHub Actions 的 `CI` 流水线包含后端编译、全量单元测试、ArchU
 
 ## 5. Docker 一键部署
 
-仓库提供两套 compose：
+### 5.1 根目录一键验收（推荐，无需手配 `.env`）
+
+在仓库根目录直接执行（包含 MySQL 8、Redis 7、后端 `dev,demo` 种子数据、Nginx 前端，及可选智谱 GLM 开关）：
+
+```bash
+docker compose up -d --build
+```
+
+- 前端入口：<http://localhost/>（若 80 端口被占用，改用 `WEB_PORT=8081 docker compose up -d --build`）
+- 后端直连：<http://localhost:8080/> ｜ Swagger：<http://localhost:8080/swagger-ui.html> ｜ 健康检查：<http://localhost/actuator/health>
+- 停止清理：`docker compose down`（连演示数据卷一并清理：`docker compose down -v`）
+- 如需开启 AI 助教智谱免费模型：额外传入 `CO_AI_ENABLED=true CO_AI_API_KEY=<你的智谱Key>`。
+
+### 5.2 `deploy/` 分类编排（开发与生产隔离）
+
+仓库另在 `deploy/` 提供两套专用的 compose：
 
 - **本地开发** `deploy/docker-compose.dev.yml`：带默认密码、3306/6379 端口映射与 demo 数据，只在本机用；
 - **生产** `deploy/docker-compose.yml`：不带 demo、不暴露 MySQL/Redis 端口，密钥/密码必须由 `deploy/.env` 注入。
