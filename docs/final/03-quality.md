@@ -1,7 +1,7 @@
 # 3. 质量证据
 
 > 答辩口径：先给结论（CI 门禁以最终 HEAD 为准、本地单测/覆盖率/冒烟可跑；**Sonar baseline `3750111` PASSED，当前 HEAD 待复扫**），再按需展开 CI 与报告。
-> 数据截至：v1.0.3/main `e2c0849`（2026-11-29）；本地 `mvn verify` 含 Testcontainers + 四域覆盖率已在 `a823251` 重采并通过 `check-domain-coverage`，最终发布提交的 GitHub Actions run `46236567089` 已成功。
+> 数据截至：`v1.0.4` 候选（PR #299，`release/v1.0.4` 代码基线 `4e11cba`，2026-12-05）；GitHub Actions run [`47485621848`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/47485621848)（`2026-12-05 05:47:37Z–05:51:38Z`，北京时间 `13:47–13:52`）四阶段与容器镜像构建全部通过；历史 `v1.0.3`/`a823251` 基线日志保留作对照。
 
 ## 3.1 CI 门禁（后端五阶段 + 前端 + 部署配置校验 + 镜像构建）（2026-11-29 W-87 补列）
 
@@ -24,29 +24,33 @@ S4 收口起删除 `SPRINT_MODULES`，单元测试与覆盖率门禁恢复全量
 
 ## 3.2 测试与覆盖率
 
-| 模块 | 测试数 | 行覆盖率 | 门槛 |
+| 模块 | 测试数 | 行覆盖率（Run `47485621848` 构件） | 门槛 |
 | --- | ---: | ---: | --- |
 | co-shared-kernel | 3 | 17.46% | — |
-| co-identity-domain | 13 | **77.30%** | ✅ ≥70% |
-| co-identity-application | 12 | 20.12% | — |
-| co-identity-infrastructure | 1 | 11.01% | — |
+| co-identity-domain | 18 | **80.26%** | ✅ ≥70% |
+| co-identity-application | 31 | 57.00% | — |
+| co-identity-infrastructure | 1 | 10.91% | — |
 | co-qa-domain | 44 | **82.57%** | ✅ |
 | co-qa-api | 8 | 0.00%（仅事件契约） | — |
-| co-qa-application | 56 | 93.92% | — |
-| co-qa-infrastructure | 6 | 20.39% | — |
+| co-qa-application | 56 | 93.98% | — |
+| co-qa-infrastructure | 6 | 20.00% | — |
 | co-reputation-domain | 20 | **79.53%** | ✅ |
-| co-reputation-application | 73 | 87.56% | — |
+| co-reputation-application | 80 | 88.03% | — |
 | co-reputation-infrastructure | 3 | 10.30% | — |
 | co-discovery-domain | 6 | **78.49%** | ✅ |
 | co-discovery-application | 29 | 94.68% | — |
-| co-bootstrap | 8（ArchUnit 1 + EnvironmentGuard 7） | 6.38% | 分层约束；另有 FlowIT 7 条 |
-| **合计（surefire，`-DskipITs`）** | **282** | — | — |
+| co-bootstrap | 8（ArchUnit 1 + EnvironmentGuard 7） | 60.30%（含 11 条 FlowIT 执行） | 分层约束；另有 FlowIT 11 条 |
+| **合计（surefire）** | **313** | — | — |
 
-> 覆盖率来自 JaCoCo `jacoco.csv` 汇总（LINE COVERED / (COVERED+MISSED)）；四个 domain 模块在本地与 CI 均执行 `check-domain-coverage`。根 POM 已把 agent/report/check 的 exec 路径统一到 `${jacoco.dataFile}`；本次用 `-Djacoco.dataFile=E:/tmp/coverage-109b.exec`，四个 domain 均输出 “All coverage checks have been met.”。原始日志与 provenance 见 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log) / [`mvn-verify-coverage-2026-11-29.md`](../qa/logs/mvn-verify-coverage-2026-11-29.md)。
-
-> **实测口径（2026-11-29，a823251 + 本轮审计修复）**：上表单元测试数来自 surefire XML；本地另跑
-> `mvn -o verify`（含 Testcontainers）得 **FlowIT 7** 条全绿，总口径 **282 单测 + 7 集成 = 289**；前端组件测试 **21** 条（Vitest：errors 8 + BountyDialog 6 + AdminUsersPage 5 + Notifications 2）。
-> **口径说明（审计 P-02/04/10）**：测试数由 surefire/failsafe 的 XML 汇总得出；历史文档里出现过的 165 / 168 / 174 / 204 / 252 / 268 是不同日期、不同参数（是否 `-DskipITs`、是否含 failsafe、合并前后）的批次，引用时必须注明日期与命令，不要混用。
+> **最新 CI 实测口径（2026-12-05，PR #299 代码基线 `4e11cba`，CI Run [`47485621848`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/47485621848)，北京时间 `13:47–13:52`）**：
+> - 后端 Surefire 单元测试：**313** 条（0 失败 / 0 错误 / 0 跳过）+ `ArchitectureTest` 通过；
+> - 后端 Failsafe 集成测试（真实 MySQL / Redis Testcontainers）：`CampusOverflowFlowIT` **11** 条全绿（含 Q-25 / Q-53 / Q-57，PR #291 已修复 Q57 开户等待竞态），后端总口径 **313 单测 + 11 FlowIT = 324**；
+> - 后端 JaCoCo 覆盖率门禁：`mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false` 全量通过（四域 domain 均 ≥70%）；上表行覆盖率来自 Run `47485621848` 归档的 `jacoco-coverage-reports` CSV（在阶段 5 跑完 FlowIT 后汇总，因此 `co-bootstrap`/`application` 含 IT 执行覆盖）；
+> - 前端 Vitest 组件单测：**24** 条（5 文件：`errors.test.ts` 8 + `BountyDialog.test.tsx` 6 + `AdminUsersPage.test.tsx` 5 + `NotificationsPage.test.tsx` 2 + `ReputationPage.test.tsx` 3），ESLint / Prettier / typecheck / build 全通过；
+> - `容器镜像构建` 与 `部署配置校验` 同批 `success`。（注：后续发布说明与文档对齐提交仅改 Markdown，不改变上述任何代码与测试基数。）
+>
+> **历史基线对照（2026-11-29，`a823251`）**：当时口径为 **282 单测 + 7 FlowIT = 289**、前端 **21** 条 Vitest（四域行覆盖 `77.30% / 82.57% / 79.53% / 78.49%`）；原始日志与 provenance 见 [`mvn-verify-coverage-2026-11-29.log`](../qa/logs/mvn-verify-coverage-2026-11-29.log) / [`mvn-verify-coverage-2026-11-29.md`](../qa/logs/mvn-verify-coverage-2026-11-29.md)。
+> **口径说明（审计 P-02/04/10）**：测试数由 surefire/failsafe 与 CI 实跑日志汇总得出；引用历史数字时必须注明对应日期、提交与参数，不要混用。
 
 四个 domain 模块的报告截图与原始 CSV 逐模块归档（不复用同一张图，便于当场复核）：
 
@@ -93,9 +97,10 @@ BUG-003 于 2026-11-17 复核关闭：`main` 为 2 Approve + 后端/前端/容�
 - `v1.0.0` → `10925c7`（main，PR #135；GitHub Release）
 - `v1.0.1` → `93163a1`（安全与质量修复）
 - `v1.0.2` → `ef7e98b`（终检文档与发布收口）
-- `v1.0.3` → `e2c0849`（最终发布线；CI run `46236567089` 成功）
+- `v1.0.3` → `e2c0849`（2026-11-29 已发布；CI run `46236567089` 成功）
+- `v1.0.4`（发布候选，PR #299 `release/v1.0.4` → `main`）：代码基线 `4e11cba` 的 CI run [`47485621848`](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/actions/runs/47485621848) 全部通过（313 单测 + 11 FlowIT + 24 Vitest + 容器镜像构建）；发布范围锁定 `develop` `4995e1d`（含 PR #279/#280/#281/#290/#291），不包括仍处于开放/待合入状态的 `v1.1` 队列 PR（`#293`/`#294`/`#295`/`#296`/`#297`）。
 
-> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；最终已发布基线为 **v1.0.3**（`e2c0849`）。`develop` 在 v1.0.3 之后还包含 PR #279 的产品补齐，引用时必须区分“v1.0.3 tag”和“develop 后续文档收口”。
+> **发布快照注意**：`v1.0.0` tag 内 `docs/final` 仍有 4 项未勾（仅 2 份个人总结、无 5 分钟视频/完整四域覆盖率）；当前已发布最新正式基线为 `v1.0.3`（`e2c0849`），即将合入的 `v1.0.4`（PR #299）将课程管理、PB-41 个人资料修改、11 条 FlowIT 与终检治理材料同步至 `main`。
 
 详见 [`docs/reports/release-v0.2.0-v0.3.0.md`](../reports/release-v0.2.0-v0.3.0.md)。
 - 可观测性四面板与对账指标演练：[`docs/reports/t4-04-observability.md`](../reports/t4-04-observability.md)；UI 截图 [`screenshots/grafana/grafana-four-panels.png`](screenshots/grafana/grafana-four-panels.png)
