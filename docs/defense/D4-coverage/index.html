@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CampusOverflow · D4 四域覆盖率</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 40px auto; max-width: 1080px; color: #1f2937; line-height: 1.55; }
+  h1 { color: #1f3a5f; border-bottom: 3px solid #1f4e79; padding-bottom: 8px; }
+  h2 { color: #1f3a5f; margin-top: 32px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+  th, td { border: 1px solid #c9d6e3; padding: 8px 10px; text-align: left; }
+  th { background: #1f4e79; color: #fff; }
+  tr:nth-child(even) td { background: #eaf1f8; }
+  .pass { color: #0b7a3b; font-weight: 700; }
+  img { max-width: 100%; border: 1px solid #d6e2ee; margin: 10px 0; }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 3px; }
+  .note { background: #fff8e6; border-left: 4px solid #d9a400; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<h1>CampusOverflow · D4 四域覆盖率证据</h1>
+<p>团队：cs2412-team04 / TeamX　提交人：陈明哲　日期：2026-12-13</p>
+<p>数据来源：<code>mvn -B -f backend/pom.xml verify -DskipITs -Djacoco.skip=false -Djacoco.dataFile=E:/tmp/coverage-109b.exec</code>（基线 <code>a823251</code>，2026-11-29）。</p>
+
+<h2>汇总</h2>
+<table>
+  <thead><tr><th>模块</th><th>行覆盖</th><th>行覆盖率</th><th>分支覆盖</th><th>分支覆盖率</th><th>门槛</th><th>证据</th></tr></thead>
+  <tbody>
+    <tr><td>co-identity-domain</td><td>109 / 141</td><td>77.30%</td><td>54 / 80</td><td>67.50%</td><td class="pass">✅ ≥70%</td><td><a href="coverage-identity.png">PNG</a> · <a href="coverage-identity.csv">CSV</a></td></tr>
+    <tr><td>co-qa-domain</td><td>199 / 241</td><td>82.57%</td><td>76 / 100</td><td>76.00%</td><td class="pass">✅ ≥70%</td><td><a href="coverage-qa.png">PNG</a> · <a href="coverage-qa.csv">CSV</a></td></tr>
+    <tr><td>co-reputation-domain</td><td>136 / 171</td><td>79.53%</td><td>46 / 58</td><td>79.31%</td><td class="pass">✅ ≥70%</td><td><a href="coverage-reputation.png">PNG</a> · <a href="coverage-reputation.csv">CSV</a></td></tr>
+    <tr><td>co-discovery-domain</td><td>73 / 93</td><td>78.49%</td><td>42 / 62</td><td>67.74%</td><td class="pass">✅ ≥70%</td><td><a href="coverage-discovery.png">PNG</a> · <a href="coverage-discovery.csv">CSV</a></td></tr>
+  </tbody>
+</table>
+
+<h2>JaCoCo 页面截图</h2>
+<p>co-qa-domain（82.57%）：</p>
+<img src="coverage-qa.png" alt="co-qa-domain coverage">
+<p>co-reputation-domain（79.53%）：</p>
+<img src="coverage-reputation.png" alt="co-reputation-domain coverage">
+<p>co-identity-domain（77.30%）：</p>
+<img src="coverage-identity.png" alt="co-identity-domain coverage">
+<p>co-discovery-domain（78.49%）：</p>
+<img src="coverage-discovery.png" alt="co-discovery-domain coverage">
+
+<div class="note">
+  <strong>口径说明：</strong>四个 domain 模块均执行 <code>check-domain-coverage</code>；
+  co-qa-api、infrastructure、bootstrap 等非 domain 模块按政策不设 70% 门槛。
+  百分比按 CSV 的 <code>LINE_COVERED / (LINE_COVERED + LINE_MISSED)</code> 计算，不把页面的 Missed/Total 当覆盖率。
+</div>
+</body>
+</html>
