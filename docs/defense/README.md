@@ -1,4 +1,4 @@
-# 答辩材料目录（D4 / D5）
+﻿# 答辩材料目录（D4 / D5）
 
 > 团队：cs2412-team04 / TeamX　项目：CampusOverflow 校园问答与声誉平台
 > 提交人：陈明哲（D4、D5）　日期：2026-12-13
@@ -32,3 +32,9 @@ Git 数据：2026-12-10 快照，366 次非合并提交、232 个已合并 PR；
 - SonarQube 最终 HEAD 未复扫（baseline `3750111` PASSED）；D4 中如实标注。
 - T4-08 两次彩排未执行；D4/D5 不将其写成已完成。
 - D4 的浏览器层 E2E 由 Spring Boot FlowIT 覆盖服务端旅程，无独立 Playwright 套件。
+
+## D8 个人贡献声明（陈明哲）
+
+- [D8-individual/](D8-individual/)：PDF + DOCX + 说明
+- 提交前需本人补填学号、签名、日期。
+
