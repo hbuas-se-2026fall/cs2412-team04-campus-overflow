@@ -1,13 +1,7 @@
 ﻿# D8 个人贡献声明（陈明哲）
 
-- `D8-陈明哲-个人贡献声明.pdf`：提交版（4 页）
+- `D8-陈明哲-个人贡献声明.pdf`：提交版（已于 2026-12-13 经本人授权补齐学号 `2024117218`、`DeepSeek` AI 工具声明与签字日期，文件名按团队约定保持不变）
 - `D8-陈明哲-个人贡献声明.docx`：可编辑源文件
-
-## 提交前需本人补填
-
-- 学号（第 1 节表格）
-- 签名、日期（最后一页）
-- 如学院要求文件名带学号，请改为 `学号-陈明哲-个人贡献声明.pdf`
 
 ## 内容
 
@@ -16,4 +10,4 @@
 - 测试：ReconciliationServiceTest、LeaderboardServiceTest、FieldEncryptorTest、PageRequestTest、EnvironmentGuardTest、FlowIT 禁用会话用例
 - Code Review：#271（魏志国）、#268（房国栋）、#296（刘俊琒）、#301
 - 最难问题：会话索引大小写不一致导致禁用账号旧会话漏撤销
-- AI 工具使用声明与承诺
+- AI 工具使用声明（`DeepSeek`）与本人签名承诺
