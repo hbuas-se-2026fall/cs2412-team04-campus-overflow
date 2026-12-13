@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth';
+import { useAuth } from './auth-context';
+import { AuthProvider } from './auth';
 import { MyReputationRedirect, RequireAdmin, RequireAuth } from './guards';
 import { api } from './api';
 import { errorMessage } from './errors';
@@ -15,8 +16,12 @@ import { SearchPage } from './pages/SearchPage';
 import { CourseListPage } from './pages/courses/CourseListPage';
 import { MyCoursesPage } from './pages/courses/MyCoursesPage';
 import { CourseManagePage } from './pages/courses/CourseManagePage';
+import { CourseReportInsightsPage } from './pages/courses/CourseReportInsightsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
+import { AppealPage } from './pages/AppealPage';
 
 function Header() {
   const { me, logout } = useAuth();
@@ -75,7 +80,9 @@ function Header() {
           <Link to="/me/reputation" title="个人主页与资料">
             {me.displayName}
           </Link>
-          <span className="role">{me.role}</span>
+          <span className="role" title="全局角色；课程内角色见课程卡片">
+            全局 {me.role}
+          </span>
           {/* 审计 2-8：退出失败要给出提示，不能静默（未捕获的 rejection 会被当成没反应） */}
           <button
             onClick={() => {
@@ -132,6 +139,14 @@ export function App() {
                 </RequireAuth>
               }
             />
+            <Route
+              path="/courses/:id/insights"
+              element={
+                <RequireAuth>
+                  <CourseReportInsightsPage />
+                </RequireAuth>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
@@ -146,10 +161,34 @@ export function App() {
               }
             />
             <Route
+              path="/appeals/:reportId"
+              element={
+                <RequireAuth>
+                  <AppealPage />
+                </RequireAuth>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <RequireAdmin>
                   <AdminUsersPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="/admin/audit"
+              element={
+                <RequireAdmin>
+                  <AdminAuditPage />
+                </RequireAdmin>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <RequireAdmin>
+                  <AdminReportsPage />
                 </RequireAdmin>
               }
             />

@@ -14,4 +14,10 @@ public interface AnswerRepository {
     Answer save(Answer answer);
 
     void adjustScore(long answerId, int delta);
+
+    /** 该问题是否已有 AI 助教回答（单题防重：每题最多一条 AI 回答）。 */
+    boolean existsAiAnswer(long questionId);
+
+    /** 单题防重命中时回读已有 AI 回答 ID，供幂等返回。 */
+    Optional<Long> findAiAnswerId(long questionId);
 }

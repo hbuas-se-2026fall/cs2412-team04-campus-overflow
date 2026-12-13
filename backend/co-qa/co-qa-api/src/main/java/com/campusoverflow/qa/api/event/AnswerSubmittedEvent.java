@@ -11,4 +11,10 @@ import java.time.Instant;
 public record AnswerSubmittedEvent(String eventId, Instant occurredAt, long answerId, long questionId,
                                    long answerAuthorId, long questionAuthorId, String questionTitle)
         implements IntegrationEvent {
+
+    /** 回答必须排在同问题的发布之后，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }

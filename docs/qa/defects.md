@@ -54,19 +54,19 @@
 | Q-30 | 中 | 对账只比较 reputation/ledger，不检查 frozen 与 OPEN 悬赏 | 新增 `reconcilePoints()`、`co_reputation_points_mismatches` 指标和 `/admin/reputation/reconciliation/points` | 已修复 |
 | Q-31 | 中 | 回答锁后二次 `findById` 命中一级缓存，竞态退化为 409 | 新增加 `AnswerRepository.findQuestionId` 标量投影，锁后首次加载回答 | 已修复（#263 FlowIT Q25 通过） |
 | Q-32 | 低 | `qa_view_batch` 只增不删 | 每次刷新后清理 7 天前的已应用批次 | 已修复 |
-| Q-33 | 高 | Q-28 捕获悬赏异常后，内层 MANDATORY 事务仍会把共享事务标记 rollback-only，+15 仍整体回滚 | `settleOnAccept` / `closeForDeletedQuestion` 改 `REQUIRES_NEW`，失败只回滚悬赏子事务 | 转 v1.1（代码已改，脏账户 IT 未做） |
+| Q-33 | 高 | Q-28 捕获悬赏异常后，内层 MANDATORY 事务仍会把共享事务标记 rollback-only，+15 仍整体回滚 | `settleOnAccept` / `closeForDeletedQuestion` 改 `REQUIRES_NEW`，失败只回滚悬赏子事务 | 已修复（#282 FlowIT Q33 通过） |
 | Q-34 | 中 | 每日投票上限在 REPEATABLE READ 下锁后仍读旧快照，可被并发突破 | 投票处理器 `READ_COMMITTED`；`recordVoteCapped` 先锁账户再做幂等 exists 与日累计 | 已修复（#264 FlowIT Q53 通过） |
-| Q-35 | 中 | VoteService 预加载回答后锁问题，锁后重读命中一级缓存，可给已删回答投票 | 先用 `findQuestionId` 标量投影，锁问题后再首次加载回答 | 转 v1.1（代码已改，投票删除交错 IT 未做） |
+| Q-35 | 中 | VoteService 预加载回答后锁问题，锁后重读命中一级缓存，可给已删回答投票 | 先用 `findQuestionId` 标量投影，锁问题后再首次加载回答 | 已修复（#283 FlowIT Q35 通过） |
 | Q-36 | 中 | 自问自答可领他人悬赏；管理者可采纳/认证自己的回答 | 悬赏结算对 `winner==提问者` 或 `acceptedById==winner` 退款；管理者不能采纳/认证自己的回答（`QA-1021`）；提问者自采纳允许且声誉 +0（PO 口径） | 已修复 |
 | Q-37 | 中 | 发起悬赏与采纳/删除问题存在 TOCTOU，可产生已采纳/已删问题上的 OPEN 悬赏 | `QaQueryApi.findQuestionForUpdate` 锁问题行；`BountyService.open` 改用它 | 已修复（单测 + Q-57 同行锁 IT） |
 | Q-38 | 中 | 悬赏结算用处理时间判到期，采纳在到期前但事件积压到到期后会被退款 | `settleOnAccept` 增加 `acceptedAt`，用事件发生时间判断 `isDue` | 已修复 |
 | Q-39 | 中 | 评论/回复与目标删除、父评论删除无锁，可能产生孤儿评论 | 评论 post/delete 先锁问题行，再锁父评论/目标评论（`CommentRepository.findByIdForUpdate`） | 已修复（FlowIT 并发评论删除用例通过） |
 | Q-40 | 中 | 投票被日上限截断为 0 时不写幂等标记，跨日重投可补分 | `VoteCastEvent` 用 `ProcessedEventStore` 标记（consumer=`reputation-vote`） | 已修复 |
 | Q-41 | 中 | 教师/助教账户先被懒创建为 0（或已有声誉），后到注册事件不再补 1000 分；且重放依赖 eventId，换事件 ID 可重复补分 | 注册事件用 eventId + 持久化 marker `initial-points:<userId>` 双重幂等；存量账户由迁移补 marker；补非零懒创建账户用例 | 已修复 |
-| Q-42 | 低 | 浏览量失败批次 HINCRBY+HDEL 非原子；刷新锁 TTL 过短 | 合并改为单次 Lua 原子执行；锁 TTL 由 2 分钟提高到 10 分钟 | 转 v1.1（故障注入 IT 未做） |
+| Q-42 | 低 | 浏览量失败批次 HINCRBY+HDEL 非原子；刷新锁 TTL 过短 | 合并改为单次 Lua 原子执行；锁 TTL 由 2 分钟提高到 10 分钟 | 已修复（#284 FlowIT Q42 通过） |
 | Q-43 | 低 | 缓存代际 key 被驱逐后 `INCR` 可能重新产生小编号 | `invalidateAll` 用 Lua：代际缺失或过小时先重置为时间戳再 INCR | 已修复 |
 | Q-44 | 低 | 声誉对账漏“有流水但账户行缺失”的用户 | `reconcile()` 遍历账户与流水用户并集，缺失账户按 0 声誉上报 | 已修复 |
-| Q-45 | 低 | 标签计数按输入顺序批量 UPSERT，并发可死锁 500 | `adjustDeltas` 按标签名 `TreeMap` 排序一次批量执行；编辑合并 added/removed 净增量 | 转 v1.1（并发死锁验证未做） |
+| Q-45 | 低 | 标签计数按输入顺序批量 UPSERT，并发可死锁 500 | `adjustDeltas` 按标签名 `TreeMap` 排序一次批量执行；编辑合并 added/removed 净增量 | 已修复（#285 FlowIT Q45 通过） |
 | Q-46 | 低 | 并发首票测试仍固化旧 409 路径，未验证生产串行化 | 测试重命名为“唯一键兜底”并注明生产由问题行锁串行化；真实并发需 MySQL IT | 已修复（P5 / 同号并发投票 FlowIT 通过） |
 | Q-47 | 低 | 问题删除后已入队事件仍发通知 | 通知处理器统一过滤 `QuestionRef.deleted()`；补删除问题用例 | 已修复 |
 | Q-48 | 低 | Q-47 只拦截新投影；删除事件之前已落库的通知仍残留，点开指向已删问题 | `NotificationProjector` 订阅 `ContentDeletedEvent`，按 `/questions/{id}` 删除该问题相关通知；补删除通知用例 | 已修复 |
@@ -77,24 +77,24 @@
 | Q-53 | 高 | 投票日上限按票面差回滚：被上限截断的赞撤销/改踩会多扣分；反复“赞→撤”可绕过上限把声誉刷成负数 | 新增 `rep_vote_award` 记录每次投票实际入账值；改投/撤销增量 = 新实际入账值 − 旧实际入账值；补 3 个上限反转用例。旧版本投票没有该行，首次改投按票面回退一次（仅历史数据边界） | 已修复（#264 FlowIT Q53 通过） |
 | Q-54 | 中 | Q-31/Q-35/Q-39 的“标量投影→锁问题→再读回答”仍受 MySQL RR 旧快照影响：并发删除已提交后，投票/评论/编辑仍可能读到未删回答 | `VoteService`、`AnswerCommandService`、`CommentService` 改 `READ_COMMITTED`，锁问题后读取看到已提交删除 | 已修复（#263/#264 FlowIT 覆盖编辑/投票） |
 | Q-55 | 中 | 评论删除的级联查询是普通读，并发回复提交后可能漏删，留下孤儿回复 | `CommentService.delete` 改 `READ_COMMITTED`；问题→评论锁序不变 | 已修复（FlowIT 并发评论删除用例通过） |
-| Q-56 | 中 | 认证列表请求在 `courseIdsOfUser` 建立 RR 旧快照，可能在读到新代际后把旧页写进新代际，污染约 75 秒缓存 | `QuestionQueryService.list` 改 `READ_COMMITTED` | 转 v1.1（MySQL/缓存交错 IT 未做） |
+| Q-56 | 中 | 认证列表请求在 `courseIdsOfUser` 建立 RR 旧快照，可能在读到新代际后把旧页写进新代际，污染约 75 秒缓存 | `QuestionQueryService.list` 改 `READ_COMMITTED` | 已修复（#286 FlowIT Q56 通过） |
 | Q-57 | 高（罕见） | 到期退款与 in-flight accept 竞态：退款检查看不到未提交采纳，事件到达时悬赏已 EXPIRED，回答者永远拿不到悬赏 | `expireOne` 先锁问题行，与 accept 串行化，再复查可见采纳 | 已修复（#265 FlowIT Q57 通过） |
 | Q-58 | 中 | 发起人账户缺失的到期悬赏永远 OPEN，并可能占满到期批次前 100 条，饿死后续悬赏 | 到期时关闭悬赏但不退款（`refunded=0` + 审计/日志），不再抛异常卡住 | 已修复 |
-| Q-59 | 中 | `AnswerAccepted` 处理先写 +15 再 `REQUIRES_NEW` 结算，同一获奖者账户版本冲突，每次悬赏奖励都多一次回滚重投 | 先结算悬赏，再记 +15/徽章，避免外层脏账户与内层提交冲突 | 转 v1.1（Spring+MySQL 脏账户 IT 未做） |
+| Q-59 | 中 | `AnswerAccepted` 处理先写 +15 再 `REQUIRES_NEW` 结算，同一获奖者账户版本冲突，每次悬赏奖励都多一次回滚重投 | 先结算悬赏，再记 +15/徽章，避免外层脏账户与内层提交冲突 | 已修复（#287 FlowIT Q59 通过） |
 | Q-60 | 低 | 对账漏“有流水但账户缺失且净额为 0”的用户 | 账户缺失即上报，不再只看余额是否相等 | 已修复 |
 | Q-61 | 中 | 投影防御：晚到的 QuestionPosted 可把已删除问题重新插入搜索；编辑遇到缺失投影会静默丢失 | QuestionPosted 先查 Q&A 未删除；`updateText` 返回影响行数，0 行时用编辑事件+Q&A 信息重建 | 已修复（乱序根因在 OutboxRelay，跨模块） |
 | Q-62 | 低 | P4 按 `link` 删通知无索引，问题删除时全表扫描并持有大量 next-key lock | 新增 `V202611270002__notification_link_index.sql` | 已修复 |
 | Q-63 | 中 | P4 初始积分迁移把所有非零账户标记为“已发”；若账户是懒创建且注册事件仍在死信/待重放，会永久少 1000 | 迁移已合入；2026-11-27 在真实 MySQL 执行核对：非零账户缺 marker 0 条，8 个账户均有 marker（见下方记录）。仅覆盖本地 demo 库，生产历史快照不可得 | 已核对（本地真实 MySQL，2026-11-27） |
-| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | PO v1.0.3 决策：当前单实例可接受，v1.1 引入多实例前补全量 rebuild、独立锁与一致性测试，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | 接受风险（v1.0.3 PO 决策，v1.1 延后） |
+| Q-64 | 中 | 排行榜 `rebuild(days)` 只重置有流水的周期 key；部分窗口会丢分、幽灵 key 无法清除、与实时事件无互斥 | **已修复**：默认 `days=0` 全量重建，`resetAll` 清理全部 `lb:week/month/term` key（含幽灵 key）；新增 Redis 独立锁 `lb:rebuild:lock`（token 校验释放），并发重建返回 REP-1008；管理端默认全量 | 已修复 |
 | Q-65 | 中 | 浏览量刷新锁 TTL 到期后，另一实例可把同一 FLUSHING 批次合并重放；A 的 DB 事务若 10 分钟后才提交会双计 | PO v1.0.3 决策：当前单实例可接受，v1.1 多实例前补故障注入 IT，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) | 接受风险（v1.0.3 PO 决策，v1.1 延后） |
 | Q-66 | 低 | 回答/评论删除后已有通知不清（问题删除已清）；评论删除没有事件 | 记录为已知限制；要修需通知存 targetId 并补评论删除事件 | 接受风险（v1.0 产品容忍） |
 | Q-67 | 低 | 学生被提升为 TEACHER/TA 不补 1000 悬赏积分；课程级 TA 无积分 | **PO 决策（2026-11-29）：晋升补发一次/每用户每角色**——新增 `UserRoleChangedEvent`（identity-api）+ `AdminUserService.changeRole` 发布 + `ReputationEventHandlers.on(UserRoleChangedEvent)` 按 initialPoints 幂等补发（持久化 marker `role-promotion-points:{userId}:{role}` 防升降级刷分）；课程 TA 管理权仅对全局 TA/TEACHER 生效（canManageCourse 全局门禁）；**课程角色语义闭环（2026-11-29 二轮）**：`assignRole` 给全局 STUDENT 授予课程管理角色直接拒绝（新错误码 ID-1014，写入 docs/错误码.md），杜绝「不能管理、也不能撤销」的静默角色 | 已修复（PR #270） |
 | Q-72 | 高 | 管理员降级教师后课程权限未撤销：`changeRole` 只改 `id_user.role`+撤会话，`canManageCourse` 仍读课程成员表 TEACHER 行——被降级教师重新登录仍可改/删题、采纳/认证、发悬赏 | `IdentityApiImpl.canManageCourse` 增加全局角色门禁：管理须 ADMIN 或（全局 TEACHER/TA + 成员行 canManage）；`CourseService.assignRole` 创建人须当前仍是全局 TEACHER | 已修复（已合入 develop） |
 | Q-73 | 中 | 被降级教师的课程成员 TEACHER 行无法移除/降级（`CourseMember.changeRole` ID-1013 不变量 + 无移除接口），课程无法改派教师；权限已由 Q-72 读取门禁兜底 | 已实现 ADMIN 改派通道 + **课程成员生命周期接口**（2026-11-29）：`DELETE /api/v1/courses/{id}/members/{userId}`（本人退出/教师与 ADMIN 移除）、`CourseService.removeMember`、`CourseRepository.deleteMember`；课程 TEACHER 行受 ID-1015 保护（先改派后移除）；物理删行无须（退出/移除即删行）| 已修复（已合入 develop） |
-| Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | 净零账户缺失已修；其余记录为缺口 | 转 v1.1（对账完整性扩展） |
+| Q-68 | 低 | 对账未检查 `available < 0`、积分守恒、AWARDED 悬赏与流水一一对应 | **已修复**：`reconcileIntegrity()` 三类检查；账户新增 `granted_points`（V202612050001 回填）；新增指标 `co_reputation_negative_available`/`co_reputation_conservation_mismatches`/`co_reputation_award_mismatches`；`GET /api/v1/admin/reputation/reconciliation/integrity`；单测覆盖三类异常 | 已修复 |
 | Q-69 | 低 | `acceptedAt >= createdAt` 跨实例时钟偏差可能把合法采纳判旧；单实例 compose 不受影响 | 多实例部署需序列号/容忍窗口 | 接受风险（v1.0 单实例） |
 | Q-70 | 低 | 首账户创建在单 outbox 线程下安全；多实例/调度池 >1 时 read-modify-overwrite 可覆盖注册发放的 1000 | 当前单实例设计；多实例需原子 upsert | 接受风险（v1.0 单实例） |
-| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | 转 v1.1（跨模块 Outbox 严格顺序） |
+| Q-71 | 低 | 跨模块：OutboxRelay 严格顺序在“批次外新事件”/崩溃窗口下仍可能被越过；同一事件多消费者共命运，死信会丢投影 | 不在青岑模块改；已报告 Outbox 负责人，并在 Q-61 做投影侧防御 | **已修复（2026-12-05，SM-A）**：顺序边界收敛到 `partition_key` 分区，按「分区内只认领最老未投递行」判定，批次外新事件无法越过（`migration V202612050002` + `OutboxRelay`）；死信按分区隔离并可用 `replayDeadLetters` 重放，消费者幂等仍由 `processed_event` 保证；回归见 `OutboxRelayOrderingIT`。分区范围（2026-12-05 复核，回应评审 P2）：悬赏三事件因搜索投影落在 question 索引上，已同归 `question:<id>`；用户聚合事件（注册/角色变更/声誉变动/徽章）经逐消费者核对**无需分区**——账本累加、排行榜 `ZSET increment`、通知追加写，均为可交换且幂等，无「后写覆盖前写」的绝对赋值，强行串行只会给最高频的投票事件引入节流 |
 
 > **Q-63 人工核对记录（2026-11-27，`co-mysql-dev` 真实 MySQL 8）**：
 > 查询「非零账户但无 initial-points marker」返回 0 行；全量 8 个账户（含 T2001/TA3001 1000 分、学生声誉分）均 `has_marker=YES`。原始输出见 [`logs/q63-initial-points-check-2026-11-27.log`](logs/q63-initial-points-check-2026-11-27.log)。以下 SQL 保留用于复核：
@@ -113,7 +113,7 @@
 
 ## 三、v1.0 最终处置（2026-12-03，QA：青岑）
 
-> 本轮新增真实 MySQL 交错 IT：`CampusOverflowFlowIT` 的 Q25/Q53/Q57 三个用例，对应 Issue #263/#264/#265；执行命令与结果见下方 3.1。
+> 本轮新增真实 MySQL/Redis IT：`CampusOverflowFlowIT` 的 Q25/Q33/Q35/Q42/Q45/Q53/Q56/Q57/Q59 九个用例，对应 Issue #263/#264/#265 与 #282–#287；执行命令与结果见下方 3.4。
 > 处置规则：**修复** = 有代码与测试证据；**接受风险** = v1.0 单实例/演示口径下明确接受并登记；**转 v1.1** = 代码或验证未完成，不在 v1.0 宣称完成。
 
 ### 3.1 修复（代码 + 测试证据）
@@ -128,7 +128,11 @@
 | Q-27 | 单测 + FlowIT Q57 覆盖到期与采纳串行化 |
 | Q-30 | 单测覆盖 `reconcilePoints` 与指标 |
 | Q-31 | Issue #263；FlowIT Q25 覆盖锁后首次加载回答 |
+| Q-33 | Issue #282；FlowIT Q33：悬赏发起人账户缺失时，采纳 +15 仍提交，悬赏子事务只回滚自己 |
 | Q-34 | Issue #264；FlowIT Q53 覆盖账户行锁内重算日累计 |
+| Q-35 | Issue #283；FlowIT Q35：投票在回答删除提交后才拿到问题锁，不产生已删回答的投票/计分 |
+| Q-42 | Issue #284；FlowIT Q42：失败 FLUSHING 合并不重复落库，已应用批次不回灌 |
+| Q-45 | Issue #285；FlowIT Q45：不同标签顺序并发创建不死锁，标签计数一致 |
 | Q-37 | 单测 + FlowIT Q57 使用同一问题行锁 |
 | Q-38 | 单测覆盖 `acceptedAt` 判到期 |
 | Q-39 | FlowIT「并发回复与删除顶层评论不会留下孤儿回复」通过 |
@@ -136,8 +140,12 @@
 | Q-53 | Issue #264；FlowIT Q53：+5 截断、改踩只回滚实际入账、反复切换不刷负分 |
 | Q-54 | Issue #263/#264；FlowIT 覆盖编辑/投票的 `READ_COMMITTED` 路径 |
 | Q-55 | FlowIT 并发评论删除用例通过 |
+| Q-56 | Issue #286；FlowIT Q56：旧代际列表结果在 invalidate 后不能写入新代际缓存 |
 | Q-57 | Issue #265；FlowIT Q57：在途采纳持有问题行锁，到期任务等待并放弃退款，悬赏最终 AWARDED |
+| Q-59 | Issue #287；FlowIT Q59：悬赏结算与采纳 +15 各只记一次流水 |
+| Q-64 | PR #301：全量 rebuild + `resetAll` + Redis 独立锁；`LeaderboardServiceTest` 6 条 |
 | Q-67 | PR #270 已合入 develop |
+| Q-68 | PR #301：`reconcileIntegrity()` 三类检查 + 指标 + 管理端接口；`ReconciliationServiceTest` 8 条 |
 | Q-72 | 已合入 develop（全局角色门禁） |
 | Q-73 | 已合入 develop（课程成员生命周期接口） |
 
@@ -147,7 +155,6 @@
 | --- | --- |
 | Q-11 | 多实例/崩溃重复计浏览量；v1.0 为单实例 compose，不启用多实例 |
 | Q-29 | 多实例刷新锁误删；同上，单实例部署 |
-| Q-64 | 排行榜部分 rebuild 会丢分；v1.0.3 PO 决策接受，v1.1 多实例前补全量 rebuild/独立锁，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) |
 | Q-65 | 浏览量刷新锁 TTL 崩溃窗口双计；v1.0.3 PO 决策接受，v1.1 多实例前补故障注入 IT，见 [`v1.1-known-limitations-decision.md`](../reports/v1.1-known-limitations-decision.md) |
 | Q-66 | 回答/评论删除后旧通知不清；低严重度，v1.0 产品容忍 |
 | Q-69 | 跨实例时钟偏差判旧采纳；v1.0 单实例，接受 |
@@ -157,14 +164,8 @@
 
 | 编号 | 转入原因 |
 | --- | --- |
-| Q-33 | `REQUIRES_NEW` 代码已改，但 Spring+MySQL 脏账户 IT 未做；跟踪 [#282](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/282) |
-| Q-35 | 标量投影代码已改，但投票删除交错 IT 未单独构造；跟踪 [#283](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/283) |
-| Q-42 | Lua 合并代码已改，故障注入 IT 未做；跟踪 [#284](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/284) |
-| Q-45 | 标签排序 UPSERT 代码已改，MySQL 并发死锁验证未做；跟踪 [#285](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/285) |
-| Q-56 | `READ_COMMITTED` 代码已改，MySQL/缓存交错 IT 未做；跟踪 [#286](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/286) |
-| Q-59 | 结算顺序代码已改，Spring+MySQL 脏账户 IT 未做；跟踪 [#287](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/287) |
 | Q-68 | 对账完整性（`available < 0`、积分守恒、AWARDED 与流水一一对应）未扩展；跟踪 [#288](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/288) |
-| Q-71 | 跨模块 Outbox 严格顺序，需 Outbox 负责人 v1.1 处理；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
+| Q-71 | 已由 SM-A 在 v1.1 修复（分区严格顺序 + 死信隔离 + `OutboxRelayOrderingIT`）；跟踪 [#289](https://github.com/hbuas-se-2026fall/cs2412-team04-campus-overflow/issues/289) |
 
 ### 3.4 本轮测试证据
 
@@ -172,10 +173,16 @@
 mvn -B -pl co-bootstrap -am verify -Dtest=none \
   -Dsurefire.failIfNoSpecifiedTests=false \
   -Dit.test=CampusOverflowFlowIT -Dfailsafe.failIfNoSpecifiedTests=false
-Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
 ```
 
-新增用例：
+本轮新增用例：
 - `Q25删除已采纳回答与并发编辑在真实MySQL上串行化且计数不回涨`（#263）
+- `Q33悬赏发起人账户缺失时采纳加15不回滚`（#282）
+- `Q35投票与回答删除交错时不会给已删回答计分`（#283）
+- `Q42失败批次合并与已应用标记在真实Redis上不重复计数`（#284）
+- `Q45不同标签顺序并发创建问题不会死锁`（#285）
 - `Q53投票日上限截断与撤销在真实MySQL上按实际入账回滚`（#264）
+- `Q56旧代际列表结果不能写入新代际缓存`（#286）
 - `Q57到期退款与在途采纳在真实MySQL上按问题行锁串行化`（#265）
+- `Q59悬赏结算与采纳加分各只记一次`（#287）

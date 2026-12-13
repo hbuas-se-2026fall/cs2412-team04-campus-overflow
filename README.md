@@ -1,7 +1,23 @@
 # CampusOverflow · 校园问答与声誉平台
 
 TeamX（cs2412-team04）《软件工程》课程项目。基于 Spring Boot + React 的校园问答社区：
-提问、回答、采纳、投票、评论、悬赏、声誉与徽章、中文搜索与相关问题、通知、管理员认证与账号管理。
+提问、回答、采纳、投票、评论、悬赏、声誉与徽章、中文搜索与相关问题、通知、AI 助教自动参考回答（智谱 GLM）、举报审核与账号管理。
+
+![CampusOverflow 首页：分段排序、我的课程、热门标签与「我要提问」](docs/screenshots/ui/home.png)
+
+## 界面预览
+
+| 问题详情：投票、采纳、复制代码与举报 | 中文全文搜索：悬赏标记与筛选 |
+| --- | --- |
+| ![问题详情](docs/screenshots/ui/question-detail.png) | ![中文全文搜索](docs/screenshots/ui/search.png) |
+
+| 声誉档案与徽章墙 | 通知中心 |
+| --- | --- |
+| ![声誉档案与徽章墙](docs/screenshots/ui/reputation.png) | ![通知中心](docs/screenshots/ui/notifications.png) |
+
+### AI 助教自动参考回答（内置智谱 GLM）
+
+![AI 助教参考回答：异步生成、专属免责横幅与防刷护栏](docs/screenshots/ui/ai-answer.png)
 
 ## 1. 技术栈
 
@@ -179,7 +195,22 @@ GitHub Actions 的 `CI` 流水线包含后端编译、全量单元测试、ArchU
 
 ## 5. Docker 一键部署
 
-仓库提供两套 compose：
+### 5.1 根目录一键验收（推荐，无需手配 `.env`）
+
+在仓库根目录直接执行（包含 MySQL 8、Redis 7、后端 `dev,demo` 种子数据、Nginx 前端，及可选智谱 GLM 开关）：
+
+```bash
+docker compose up -d --build
+```
+
+- 前端入口：<http://localhost/>（若 80 端口被占用，改用 `WEB_PORT=8081 docker compose up -d --build`）
+- 后端直连：<http://localhost:8080/> ｜ Swagger：<http://localhost:8080/swagger-ui.html> ｜ 健康检查：<http://localhost/actuator/health>
+- 停止清理：`docker compose down`（连演示数据卷一并清理：`docker compose down -v`）
+- 如需开启 AI 助教智谱免费模型：额外传入 `CO_AI_ENABLED=true CO_AI_API_KEY=<你的智谱Key>`。
+
+### 5.2 `deploy/` 分类编排（开发与生产隔离）
+
+仓库另在 `deploy/` 提供两套专用的 compose：
 
 - **本地开发** `deploy/docker-compose.dev.yml`：带默认密码、3306/6379 端口映射与 demo 数据，只在本机用；
 - **生产** `deploy/docker-compose.yml`：不带 demo、不暴露 MySQL/Redis 端口，密钥/密码必须由 `deploy/.env` 注入。
@@ -291,6 +322,7 @@ docs/
 | --- | --- |
 | `localhost:5173` 拒绝连接 | 确认 `npm run dev` 的终端还开着；改用终端打印的地址，或 `http://127.0.0.1:5173/` |
 | 登录 403 / CSRF 校验失败 | 刷新页面重新取 `XSRF-TOKEN`；不要手工构造 Cookie |
+| Windows 上 `format:check` 报 `Delete ␍`（约 33 个未改动文件） | 工作区是历史 CRLF 检出：按 [`docs/dev/line-endings.md`](docs/dev/line-endings.md) 做一次重新检出（`git checkout-index -a -f`） |
 | 搜索单字返回 422 `DIS-1001` | 中文 ngram 最小长度为 2，改用两个及以上字符 |
 | 中文搜索无结果 | 必须使用 compose 里的 MySQL（`ngram_token_size=2`），并等待 outbox 投影完成 |
 | 声誉或通知没变化 | 走事务性发件箱异步投递，检查 `outbox_event.last_error` |

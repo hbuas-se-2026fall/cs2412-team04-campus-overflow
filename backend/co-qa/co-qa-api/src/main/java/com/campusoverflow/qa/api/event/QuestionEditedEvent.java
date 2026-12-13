@@ -11,4 +11,10 @@ import java.util.List;
  */
 public record QuestionEditedEvent(String eventId, Instant occurredAt, long questionId, String title, String plainText,
                                   List<String> tags) implements IntegrationEvent {
+
+    /** 与 QuestionPosted 共用同一分区，保证「先发布后编辑」不会被越过（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }

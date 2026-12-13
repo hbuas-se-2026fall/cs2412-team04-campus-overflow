@@ -9,4 +9,10 @@ import java.time.Instant;
 
 public record ContentDeletedEvent(String eventId, Instant occurredAt, String targetType, long targetId,
                                   long questionId) implements IntegrationEvent {
+
+    /** 删除必须排在同问题的发布/编辑之后，共用 {@code question:<id>} 分区（Q-71）。 */
+    @Override
+    public String partitionKey() {
+        return "question:" + questionId;
+    }
 }

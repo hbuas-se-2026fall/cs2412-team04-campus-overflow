@@ -25,4 +25,6 @@ public interface BountyJpaRepository extends JpaRepository<BountyJpaEntity, Long
 
     @Query("select b.sponsorId, sum(b.points) from BountyJpaEntity b where b.status = :status group by b.sponsorId")
     List<Object[]> sumPointsByStatus(@Param("status") String status);
+
+    List<BountyJpaEntity> findByStatus(String status);
 }

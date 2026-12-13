@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { confirmDestructive } from '../lib/confirm';
-import { useAuth } from '../auth';
+import { AdminOpsPanel } from './AdminOpsPanel';
+import { AdminAuditPanel } from './AdminAuditPanel';
+import { useAuth } from '../auth-context';
 import type { AdminUser, Page, Role } from '../types';
 
 const PAGE_SIZE = 20;
@@ -13,6 +16,8 @@ const ROLE_LABELS: Record<Role, string> = {
   TA: '助教',
   TEACHER: '教师',
   ADMIN: '管理员',
+  // AI 助教是系统内置账号，不在管理页创建/改派，仅需label映射满足 Record<Role> 完备性。
+  AI: 'AI助教',
 };
 
 function roleLabel(role: Role): string {
@@ -121,7 +126,10 @@ export function AdminUsersPage() {
     <div className="admin-page">
       <div className="page-head">
         <h1>用户管理</h1>
-        <span className="muted">管理员操作</span>
+        <div className="actions">
+          <Link to="/admin/reports">举报审核</Link>
+          <span className="muted">管理员操作</span>
+        </div>
       </div>
 
       <div className="tabs">
@@ -193,6 +201,10 @@ export function AdminUsersPage() {
         </>
       )}
 
+      <AdminOpsPanel />
+
+      <AdminAuditPanel />
+
       <CreateStaffForm
         onCreated={() => {
           setNotice('教职工账号已创建');
@@ -227,6 +239,7 @@ function AdminUserRow({
 
   const isSelf = currentUserId === user.id;
   const isDisabled = user.status === 'DISABLED';
+  const isSystem = user.role === 'AI';
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -263,6 +276,8 @@ function AdminUserRow({
           )}
           {isSelf ? (
             <span className="muted">当前账号</span>
+          ) : isSystem ? (
+            <span className="muted">系统账号</span>
           ) : isDisabled ? (
             <span className="muted">已禁用</span>
           ) : (

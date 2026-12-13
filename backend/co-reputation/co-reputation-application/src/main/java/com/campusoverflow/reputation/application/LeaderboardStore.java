@@ -20,4 +20,12 @@ public interface LeaderboardStore {
      * @return 实际删除的 key 数量
      */
     int resetFor(Collection<Instant> instants);
+
+    /**
+     * 全量重建前清空所有排行榜 key（含历史/幽灵周期）。
+     * 只匹配 lb:week|month|term 前缀，不碰重建锁 lb:rebuild:lock。
+     *
+     * @return 删除的 key 数量
+     */
+    int resetAll();
 }

@@ -12,13 +12,16 @@ public class ReputationAccount {
     private int reputation;
     private int availablePoints;
     private int frozenPoints;
+    private int grantedPoints;
     private final long version;
 
-    private ReputationAccount(long userId, int reputation, int availablePoints, int frozenPoints, long version) {
+    private ReputationAccount(long userId, int reputation, int availablePoints, int frozenPoints,
+                              int grantedPoints, long version) {
         this.userId = userId;
         this.reputation = reputation;
         this.availablePoints = availablePoints;
         this.frozenPoints = frozenPoints;
+        this.grantedPoints = grantedPoints;
         this.version = version;
     }
 
@@ -26,12 +29,18 @@ public class ReputationAccount {
         if (initialPoints < 0) {
             throw new BusinessRuleException("REP-1006", "初始积分不能为负数");
         }
-        return new ReputationAccount(userId, 0, initialPoints, 0, 0);
+        return new ReputationAccount(userId, 0, initialPoints, 0, initialPoints, 0);
+    }
+
+    /** 兼容旧调用：未显式给 granted 时按“当前余额”回退，仅用于不参与守恒断言的测试/读模型。 */
+    public static ReputationAccount reconstitute(long userId, int reputation, int availablePoints, int frozenPoints,
+                                                 long version) {
+        return reconstitute(userId, reputation, availablePoints, frozenPoints, availablePoints + frozenPoints, version);
     }
 
     public static ReputationAccount reconstitute(long userId, int reputation, int availablePoints, int frozenPoints,
-                                                 long version) {
-        return new ReputationAccount(userId, reputation, availablePoints, frozenPoints, version);
+                                                 int grantedPoints, long version) {
+        return new ReputationAccount(userId, reputation, availablePoints, frozenPoints, grantedPoints, version);
     }
 
     /** 只允许通过账本流水改变声誉（由应用服务保证先写流水）。 */
@@ -46,6 +55,7 @@ public class ReputationAccount {
             throw new BusinessRuleException("REP-1006", "初始积分不能为负数");
         }
         availablePoints += points;
+        grantedPoints += points;
     }
 
     public void freezePoints(int points) {
@@ -68,6 +78,7 @@ public class ReputationAccount {
         ensureFrozen(points);
         frozenPoints -= points;
         availablePoints += points;
+        grantedPoints += points;
     }
 
     private void ensureFrozen(int points) {
@@ -87,5 +98,6 @@ public class ReputationAccount {
     public int reputation() { return reputation; }
     public int availablePoints() { return availablePoints; }
     public int frozenPoints() { return frozenPoints; }
+    public int grantedPoints() { return grantedPoints; }
     public long version() { return version; }
 }

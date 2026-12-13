@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReputationPage } from './ReputationPage';
 import { api, ApiError } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>();
@@ -17,7 +17,7 @@ vi.mock('../api', async (importOriginal) => {
   };
 });
 
-vi.mock('../auth', () => ({
+vi.mock('../auth-context', () => ({
   useAuth: vi.fn(),
 }));
 

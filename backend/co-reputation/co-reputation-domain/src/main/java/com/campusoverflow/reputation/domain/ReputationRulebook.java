@@ -50,7 +50,7 @@ public final class ReputationRulebook {
     public static int initialPoints(Role role) {
         return switch (role) {
             case TEACHER, TA -> 1000;
-            case STUDENT, ADMIN -> 0;
+            case STUDENT, ADMIN, AI -> 0;
         };
     }
 }

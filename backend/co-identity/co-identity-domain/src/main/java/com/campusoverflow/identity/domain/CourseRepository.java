@@ -6,6 +6,9 @@ import java.util.Optional;
 public interface CourseRepository {
     Course save(Course course);
 
+    /** 管理员改派课程教师时更新课程拥有者；其它课程字段仍不可变。 */
+    void updateTeacher(long courseId, long teacherId);
+
     Optional<Course> findById(long id);
 
     List<Course> findAll();

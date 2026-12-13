@@ -30,4 +30,10 @@ public class AdminReputationController {
     public List<ReconciliationService.PointsMismatch> reconcilePoints() {
         return reconciliation.reconcilePoints();
     }
+
+    @Operation(summary = "Q-68 完整性对账（available<0 / 积分守恒 / AWARDED 奖励流水）")
+    @GetMapping("/reconciliation/integrity")
+    public ReconciliationService.IntegrityReport reconcileIntegrity() {
+        return reconciliation.reconcileIntegrity();
+    }
 }

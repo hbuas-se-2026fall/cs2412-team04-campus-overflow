@@ -16,7 +16,7 @@ public class Course {
     private final String code;
     private final String name;
     private final String term;
-    private final long teacherId;
+    private long teacherId;
     private final Instant createdAt;
 
     private Course(Long id, String code, String name, String term, long teacherId, Instant createdAt) {
@@ -48,6 +48,17 @@ public class Course {
             throw new IllegalStateException("ID 已分配");
         }
         this.id = id;
+    }
+
+    /**
+     * 管理员改派课程教师。调用方必须先完成旧教师降级、新教师提升，再更新课程拥有者；
+     * 课程不能无主，因此普通课程教师不能通过此方法转交。
+     */
+    public void transferTeacher(long newTeacherId) {
+        if (newTeacherId <= 0) {
+            throw new IllegalArgumentException("teacherId 必须为正数");
+        }
+        this.teacherId = newTeacherId;
     }
 
     public Long id() { return id; }

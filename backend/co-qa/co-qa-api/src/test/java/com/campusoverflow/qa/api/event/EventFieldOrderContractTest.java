@@ -83,4 +83,36 @@ class EventFieldOrderContractTest {
         assertThat(componentsOf(QuestionEditedEvent.class)).containsExactly(
                 "eventId", "occurredAt", "questionId", "title", "plainText", "tags");
     }
+
+    @Test
+    @DisplayName("ReportCreatedEvent：eventId, occurredAt, reportId, targetType, targetId, questionId, questionTitle, reporterId, targetAuthorId, reason, detail, contentExcerpt")
+    void reportCreatedOrder() {
+        assertThat(componentsOf(ReportCreatedEvent.class)).containsExactly(
+                "eventId", "occurredAt", "reportId", "targetType", "targetId", "questionId",
+                "questionTitle", "reporterId", "targetAuthorId", "reason", "detail", "contentExcerpt");
+    }
+
+    @Test
+    @DisplayName("ReportGuidanceSentEvent：eventId, occurredAt, reportId, targetAuthorId, questionId, questionTitle, guidanceText")
+    void reportGuidanceSentOrder() {
+        assertThat(componentsOf(ReportGuidanceSentEvent.class)).containsExactly(
+                "eventId", "occurredAt", "reportId", "targetAuthorId", "questionId", "questionTitle",
+                "guidanceText");
+    }
+
+    @Test
+    @DisplayName("ReportAppealDecidedEvent：eventId, occurredAt, reportId, targetAuthorId, questionId, questionTitle, appealStatus, decisionNote")
+    void reportAppealDecidedOrder() {
+        assertThat(componentsOf(ReportAppealDecidedEvent.class)).containsExactly(
+                "eventId", "occurredAt", "reportId", "targetAuthorId", "questionId", "questionTitle",
+                "appealStatus", "decisionNote");
+    }
+
+    @Test
+    @DisplayName("ReportHandledEvent：eventId, occurredAt, reportId, reporterId, targetAuthorId, questionId, questionTitle, status, resolution")
+    void reportHandledOrder() {
+        assertThat(componentsOf(ReportHandledEvent.class)).containsExactly(
+                "eventId", "occurredAt", "reportId", "reporterId", "targetAuthorId", "questionId",
+                "questionTitle", "status", "resolution");
+    }
 }

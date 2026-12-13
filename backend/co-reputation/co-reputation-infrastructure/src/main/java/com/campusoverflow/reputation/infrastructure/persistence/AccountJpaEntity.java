@@ -23,6 +23,9 @@ public class AccountJpaEntity {
     @Column(name = "frozen_points", nullable = false)
     private int frozenPoints;
 
+    @Column(name = "granted_points", nullable = false)
+    private int grantedPoints;
+
     @Version
     private Long version;
 
@@ -40,5 +43,7 @@ public class AccountJpaEntity {
     public void setAvailablePoints(int availablePoints) { this.availablePoints = availablePoints; }
     public int getFrozenPoints() { return frozenPoints; }
     public void setFrozenPoints(int frozenPoints) { this.frozenPoints = frozenPoints; }
+    public int getGrantedPoints() { return grantedPoints; }
+    public void setGrantedPoints(int grantedPoints) { this.grantedPoints = grantedPoints; }
     public long getVersion() { return version == null ? 0 : version; }
 }

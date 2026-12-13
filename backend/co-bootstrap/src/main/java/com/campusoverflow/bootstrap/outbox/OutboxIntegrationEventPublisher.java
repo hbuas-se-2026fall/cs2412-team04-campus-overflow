@@ -1,11 +1,15 @@
 package com.campusoverflow.bootstrap.outbox;
 
+import com.campusoverflow.bootstrap.ai.QuestionPostedForAiEvent;
+import com.campusoverflow.qa.api.event.QuestionPostedEvent;
 import com.campusoverflow.shared.event.IntegrationEvent;
 import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.util.UtcTime;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,22 +25,36 @@ public class OutboxIntegrationEventPublisher implements IntegrationEventPublishe
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final ApplicationEventPublisher applicationEvents;
 
     public OutboxIntegrationEventPublisher(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
+        this(jdbc, mapper, clock, null);
+    }
+
+    @Autowired
+    public OutboxIntegrationEventPublisher(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock,
+                                           ApplicationEventPublisher applicationEvents) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.clock = clock;
+        this.applicationEvents = applicationEvents;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(IntegrationEvent event) {
         try {
+            // partition_key 决定投递顺序边界（同分区严格按 id 顺序，见 OutboxRelay）：同一聚合的事件共用同一个值。
             jdbc.update("""
-                    INSERT INTO outbox_event (event_id, event_type, payload, occurred_at, created_at, attempts)
-                    VALUES (?, ?, ?, ?, ?, 0)
-                    """, event.eventId(), event.getClass().getName(), mapper.writeValueAsString(event),
+                    INSERT INTO outbox_event (partition_key, event_id, event_type, payload, occurred_at,
+                                              created_at, attempts)
+                    VALUES (?, ?, ?, ?, ?, ?, 0)
+                    """, event.partitionKey(), event.eventId(), event.getClass().getName(),
+                    mapper.writeValueAsString(event),
                     UtcTime.toDb(event.occurredAt()), UtcTime.toDb(clock.instant()));
+            if (applicationEvents != null && event instanceof QuestionPostedEvent qpe) {
+                applicationEvents.publishEvent(new QuestionPostedForAiEvent(qpe));
+            }
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("事件序列化失败: " + event.getClass().getSimpleName(), e);
         }

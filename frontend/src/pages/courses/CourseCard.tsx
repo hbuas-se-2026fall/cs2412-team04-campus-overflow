@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { useAuth } from '../../auth';
+import { useAuth } from '../../auth-context';
 import { errorMessage } from '../../errors';
 import { confirmDestructive } from '../../lib/confirm';
 import type { Course } from '../../types';
@@ -95,7 +95,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
 
       <p className="muted course-meta">
         {course.term} · 授课教师 {course.teacherName}
-        {course.myRole ? ` · 我的角色：${ROLE_LABEL[course.myRole] ?? course.myRole}` : ''}
+        {course.myRole
+          ? ` · 我的角色：${ROLE_LABEL[course.myRole] ?? course.myRole}${
+              me && me.role !== course.myRole ? `（全局 ${me.role}）` : ''
+            }`
+          : ''}
       </p>
 
       {message && <p className={failed ? 'error' : 'ok'}>{message}</p>}
@@ -115,9 +119,11 @@ export function CourseCard({ course, authenticated, onJoined, onLeft }: Props) {
             加入后查看课程问题
           </button>
         )}
-        {/* 教师/助教才有成员管理入口（后端对非管理者返回 403，这里只做入口显隐） */}
-        {(course.myRole === 'TEACHER' || course.myRole === 'TA') && (
-          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理成员</button>
+        {/* 入口显隐（BUG-008）：课程内教师、或全局管理员（管理员通常未加入课程，myRole 为空）。
+            助教（TA）不显示入口——助教在管理页是只读角色，避免出现「能进但不能操作」的入口。
+            真正的权限判定仍在后端，非管理者访问会被 403。按钮文案统一为「管理课程」。 */}
+        {(course.myRole === 'TEACHER' || me?.role === 'ADMIN') && (
+          <button onClick={() => navigate(`/courses/${course.id}/manage`)}>管理课程</button>
         )}
         {/* 课程 TEACHER 行由后端 ID-1015 保护，必须先由管理员改派；这里不显示退出按钮 */}
         {joined && course.myRole !== 'TEACHER' && (

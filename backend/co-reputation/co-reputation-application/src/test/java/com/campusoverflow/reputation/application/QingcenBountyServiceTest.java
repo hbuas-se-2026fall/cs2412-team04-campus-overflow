@@ -517,6 +517,19 @@ class QingcenBountyServiceTest {
         }
 
         @Override
+        public List<Bounty> findAwarded() {
+            return store.values().stream().filter(b -> b.status() == BountyStatus.AWARDED).toList();
+        }
+
+        @Override
+        public Map<Long, Long> sumAwardedPointsBySponsor() {
+            return store.values().stream()
+                    .filter(b -> b.status() == BountyStatus.AWARDED)
+                    .collect(java.util.stream.Collectors.groupingBy(Bounty::sponsorId,
+                            java.util.stream.Collectors.summingLong(Bounty::points)));
+        }
+
+        @Override
         public Bounty save(Bounty bounty) {
             if (bounty.id() == null) {
                 bounty.assignId(sequence.incrementAndGet());

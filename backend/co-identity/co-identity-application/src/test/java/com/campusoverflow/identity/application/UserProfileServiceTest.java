@@ -33,7 +33,8 @@ class UserProfileServiceTest {
 
     private final FakeUsers users = new FakeUsers();
     private final CourseService courseService = new CourseService(new EmptyCourses(), users,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            (action, actorId, targetType, targetId, detail) -> { });
     private final UserProfileService service = new UserProfileService(users, courseService);
 
     private long studentId;
@@ -107,6 +108,7 @@ class UserProfileServiceTest {
 
     private static final class EmptyCourses implements CourseRepository {
         @Override public Course save(Course course) { return course; }
+        @Override public void updateTeacher(long courseId, long teacherId) { }
         @Override public Optional<Course> findById(long id) { return Optional.empty(); }
         @Override public List<Course> findAll() { return List.of(); }
         @Override public boolean existsByCodeAndTerm(String code, String term) { return false; }

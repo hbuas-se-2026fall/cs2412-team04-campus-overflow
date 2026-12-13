@@ -18,6 +18,7 @@ import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ConflictException;
 import com.campusoverflow.shared.domain.NotFoundException;
 import com.campusoverflow.shared.event.ProcessedEventStore;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,10 @@ public class ReputationEventHandlers {
     @EventListener
     @Transactional
     public void on(UserRegisteredEvent e) {
+        // AI 助教是离线内置账号，不参与声誉体系：不开户、不发初始积分（Q-AI 护栏）。
+        if (SystemAccounts.isAi(e.userId())) {
+            return;
+        }
         // 双重幂等：同一事件重复投递按 eventId 拦截；同一用户跨事件重复注册按持久化 marker
         // 拦截。不能靠账户余额判断——账户可能先被投票/悬赏事件懒创建并已有余额，
         // 后到的注册事件仍必须补发初始积分。
@@ -86,6 +91,9 @@ public class ReputationEventHandlers {
     @EventListener
     @Transactional
     public void on(UserRoleChangedEvent e) {
+        if (SystemAccounts.isAi(e.userId())) {
+            return;
+        }
         int grant = ReputationRulebook.initialPoints(e.newRole());
         if (grant <= 0) {
             return;
@@ -105,6 +113,11 @@ public class ReputationEventHandlers {
     @EventListener
     @Transactional
     public void on(AnswerAcceptedEvent e) {
+        // AI 助教回答不参与声誉：领域层已禁止采纳 AI 回答，这里再护栏一层，防止历史脏事件
+        // 或绕过领域层的调用给系统账号加声誉 / 徽章 / 悬赏（Q-AI 护栏）。
+        if (SystemAccounts.isAi(e.answerAuthorId())) {
+            return;
+        }
         try {
             // 先做 REQUIRES_NEW 的悬赏结算：它会把 +50 写进获奖者账户并提交。
             // 若先在本事务里把同一账户改脏（+15 尚未 flush），内层提交后外层再 flush 会命中
@@ -126,6 +139,10 @@ public class ReputationEventHandlers {
     @EventListener
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void on(VoteCastEvent e) {
+        // AI 助教内容被投票不加声誉（Q-AI 护栏）；投票人本身是 AI 时同样忽略。
+        if (SystemAccounts.isAi(e.targetAuthorId()) || SystemAccounts.isAi(e.voterId())) {
+            return;
+        }
         // 被日上限截断为 0 时不会写账本；这里用独立 marker 保证跨日重投也不会补发。
         if (!processed.markProcessed(e.eventId(), "reputation-vote")) {
             return;
@@ -145,12 +162,18 @@ public class ReputationEventHandlers {
     @EventListener
     @Transactional
     public void on(AnswerSubmittedEvent e) {
+        if (SystemAccounts.isAi(e.answerAuthorId())) {
+            return;
+        }
         badges.grant(e.answerAuthorId(), BadgeType.FIRST_ANSWER);
     }
 
     @EventListener
     @Transactional
     public void on(AnswerEndorsedEvent e) {
+        if (SystemAccounts.isAi(e.answerAuthorId())) {
+            return;
+        }
         badges.grant(e.answerAuthorId(), BadgeType.TEACHER_ENDORSED);
     }
 

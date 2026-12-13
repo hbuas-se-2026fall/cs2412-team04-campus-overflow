@@ -30,13 +30,13 @@ public class AdminLeaderboardController {
     /**
      * 用账本重建排行榜。
      *
-     * @param days 重放最近多少天的流水；0 表示全量历史
+     * @param days 重放最近多少天的流水；0（默认）表示全量历史并清理幽灵 key
      */
     @Operation(summary = "用声誉账本重建周/月/学期排行榜")
     @PostMapping("/rebuild")
     public Map<String, Object> rebuild(
             @Parameter(description = "重放最近多少天，0 表示全量历史")
-            @RequestParam(defaultValue = "200") int days) {
+            @RequestParam(defaultValue = "0") int days) {
         int replayed = leaderboard.rebuild(days <= 0 ? null : Duration.ofDays(days));
         return Map.of("replayed", replayed, "days", days);
     }

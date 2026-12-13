@@ -43,6 +43,9 @@ public class AnswerJpaEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "is_ai_generated", nullable = false)
+    private boolean aiGenerated;
+
     @Version
     private long version;
 
@@ -68,5 +71,7 @@ public class AnswerJpaEntity {
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public Instant getDeletedAt() { return deletedAt; }
     public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
+    public boolean isAiGenerated() { return aiGenerated; }
+    public void setAiGenerated(boolean aiGenerated) { this.aiGenerated = aiGenerated; }
     public long getVersion() { return version; }
 }

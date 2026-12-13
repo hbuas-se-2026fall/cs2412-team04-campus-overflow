@@ -18,8 +18,10 @@ import com.campusoverflow.shared.domain.NotFoundException;
 import com.campusoverflow.shared.event.EventIds;
 import com.campusoverflow.shared.event.IntegrationEventPublisher;
 import com.campusoverflow.shared.security.Actor;
+import com.campusoverflow.shared.security.SystemAccounts;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +66,35 @@ public class AnswerCommandService {
                 answer.id(), questionId, answer.authorId(), question.authorId(), question.title().value()
         ));
 
+        listCache.invalidateAll();
+        return answer.id();
+    }
+
+    /**
+     * AI 助教系统回答落库（Q-AI 数据底座）：以内置系统账号身份发帖，标记 ai_generated=true。
+     *
+     * <p>单题防重：同一问题只允许一条 AI 回答，重复调用返回已有回答 ID，不重复写库。
+     * 课程参与校验对系统账号不适用（AI 不是课程成员），故绕过 {@link #requireCanParticipate}。
+     * 采纳仍走通用 {@link #accept}，由领域层拒绝采纳 AI 回答（QA-1022）。</p>
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public long submitAiAnswer(long questionId, String body) {
+        // 单题防重：同题已有 AI 回答则幂等返回其 ID，不重复写库、不重复计数、不重复发事件。
+        Optional<Long> existing = answers.findAiAnswerId(questionId);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        Question question = loadQuestion(questionId);
+        Answer answer = Answer.submitAi(question, SystemAccounts.AI_ASSISTANT_ID,
+                MarkdownBody.ofAnswer(body), clock.instant());
+        answers.save(answer);
+        if (!questions.adjustAnswerCountIfOpen(questionId, 1)) {
+            throw new BusinessRuleException("QA-1020", "问题已删除");
+        }
+        events.publish(new AnswerSubmittedEvent(
+                EventIds.next(), clock.instant(),
+                answer.id(), questionId, answer.authorId(), question.authorId(), question.title().value()
+        ));
         listCache.invalidateAll();
         return answer.id();
     }

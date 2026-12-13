@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import type { LeaderboardEntry } from '../types';
 
 /** 四个周期：后端 LeaderboardPeriod 枚举为 WEEK / MONTH / TERM / ALL */

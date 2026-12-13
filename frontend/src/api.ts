@@ -1,16 +1,32 @@
 import type {
   AdminUser,
+  AiAdviceFeedback,
+  AppealContextView,
+  AuditEntry,
   Bounty,
   Course,
   CourseMember,
+  CourseReportDraft,
+  CourseReportTrend,
   CourseRole,
   LeaderboardEntry,
+  PointsMismatch,
+  ReconcileMismatch,
   LedgerEntry,
   Me,
   Notification,
   Page,
   QuestionDetail,
   QuestionSummary,
+  ReportReason,
+  ReportStatus,
+  ReportCluster,
+  ReportPrecheck,
+  ReportSelfCheck,
+  ReportStatsView,
+  ReportTargetType,
+  ReportView,
+  ReportWeeklyReport,
   ReputationProfile,
   Role,
   SearchResult,
@@ -136,6 +152,10 @@ export const api = {
   /** 退出课程（本人）或移除成员（课程教师/管理员）；课程 TEACHER 行由后端 ID-1015 保护 */
   removeCourseMember: (courseId: number, userId: number) =>
     request<void>('DELETE', `/v1/courses/${courseId}/members/${userId}`),
+  courseReportTrends: (courseId: number, days = 30) =>
+    get<CourseReportTrend>(`/v1/courses/${courseId}/report-trends?days=${days}`),
+  courseReportFaqDraft: (courseId: number, days = 30) =>
+    request<CourseReportDraft>('POST', `/v1/courses/${courseId}/report-faq-draft?days=${days}`, {}),
 
   search: (
     q: string,
@@ -189,9 +209,72 @@ export const api = {
   readOne: (id: number) => request<void>('POST', `/v1/notifications/${id}/read`, {}),
   readAll: () => request<{ updated: number }>('POST', '/v1/notifications/read-all', {}),
 
+  /** 举报提交前检查：是否已举报、同内容待处理数量。 */
+  precheckReport: (targetType: ReportTargetType, targetId: number) =>
+    get<ReportPrecheck>(`/v1/reports/precheck?targetType=${targetType}&targetId=${targetId}`),
+  selfCheckReport: (targetType: ReportTargetType, targetId: number) =>
+    request<ReportSelfCheck>('POST', '/v1/reports/self-check', { targetType, targetId }),
+  /** 举报问题/回答/评论；后端限制同一举报人同一内容只能有一条待处理举报。 */
+  createReport: (body: {
+    targetType: ReportTargetType;
+    targetId: number;
+    reason: ReportReason;
+    detail?: string;
+  }) => request<{ id: number }>('POST', '/v1/reports', body),
+  adminReportStats: (days = 7) => get<ReportStatsView>(`/v1/admin/reports/stats?days=${days}`),
+  adminReportWeekly: (days = 7) => get<ReportWeeklyReport>(`/v1/admin/reports/weekly-report?days=${days}`),
+  adminReportClusters: (limit = 100) => get<ReportCluster[]>(`/v1/admin/reports/clusters?limit=${limit}`),
+  backfillReportAdvice: (days = 30, limit = 20) =>
+    request<{ queued: number }>('POST', '/v1/admin/reports/ai-advice/backfill', { days, limit }),
+  /** 管理员举报队列；status 省略表示全部。 */
+  adminReports: (page = 1, size = 20, status?: ReportStatus, sort: 'time' | 'priority' = 'time') => {
+    const search = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) search.set('status', status);
+    if (sort !== 'time') search.set('sort', sort);
+    return get<Page<ReportView>>(`/v1/admin/reports?${search}`);
+  },
+  /** 管理员处理/驳回举报；decision 与后端 ReportController 一致。 */
+  handleReport: (reportId: number, decision: 'RESOLVE' | 'DISMISS', note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/handle`, {
+      decision,
+      note: note?.trim() || undefined,
+    }),
+  /** 管理员对 AI 建议记录采纳/推翻；只用于评估，不改变举报处理结果。 */
+  feedbackReportAdvice: (reportId: number, feedback: AiAdviceFeedback, note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/ai-advice/feedback`, {
+      feedback,
+      note: note?.trim() || undefined,
+    }),
+  generateReportGuidance: (reportId: number) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/guidance/generate`, {}),
+  updateReportGuidance: (reportId: number, text: string) =>
+    request<void>('PUT', `/v1/admin/reports/${reportId}/guidance`, { text }),
+  sendReportGuidance: (reportId: number, text?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/guidance/send`, { text }),
+  appealContext: (reportId: number) => get<AppealContextView>(`/v1/reports/${reportId}/appeal`),
+  requestReportAppeal: (reportId: number, reason: string) =>
+    request<void>('POST', `/v1/reports/${reportId}/appeals`, { reason }),
+  handleReportAppeal: (reportId: number, decision: 'UPHELD' | 'OVERTURNED', note?: string) =>
+    request<void>('POST', `/v1/admin/reports/${reportId}/appeal/handle`, {
+      decision,
+      note: note?.trim() || undefined,
+    }),
+
   // 管理页（T4-05）：后端列表参数是 verified，不是 status=PENDING。
   adminUsers: (page = 1, size = 20, verified = false) =>
     get<Page<AdminUser>>(`/v1/admin/users?verified=${verified}&page=${page}&size=${size}`),
+  /** 管理员审计日志，只读分页 + action/actor/时间筛选；当前管理页只用第一页。 */
+  adminAudit: (
+    page = 1,
+    size = 20,
+    filters: { action?: string; actor?: string; from?: string; to?: string } = {},
+  ) => {
+    const search = new URLSearchParams({ page: String(page), size: String(size) });
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) search.set(key, value);
+    });
+    return get<Page<AuditEntry>>(`/v1/admin/audit?${search}`);
+  },
   verifyUser: (userId: number) => request<void>('POST', `/v1/admin/users/${userId}/verify`, {}),
   createStaff: (body: {
     username: string;
@@ -201,6 +284,14 @@ export const api = {
     role: Role;
     college?: string;
   }) => request<{ id: number }>('POST', '/v1/admin/users', body),
+  /** 管理：立即执行声誉对账（account.reputation vs 账本求和） */
+  adminReconcile: () => get<ReconcileMismatch[]>('/v1/admin/reputation/reconciliation'),
+  /** 管理：立即执行积分对账（frozen_points vs OPEN 悬赏） */
+  adminReconcilePoints: () => get<PointsMismatch[]>('/v1/admin/reputation/reconciliation/points'),
+  /** 管理：用声誉账本重建周/月/学期排行榜（days<=0 表示全量重放） */
+  adminRebuildLeaderboard: (days = 200) =>
+    request<{ replayed: number; days: number }>('POST', `/v1/admin/leaderboard/rebuild?days=${days}`, {}),
+
   changeRole: (userId: number, role: Role) =>
     request<void>('PUT', `/v1/admin/users/${userId}/role`, { role }),
   /** 禁用违规账号（T4-02）：后端会同时撤销该账号的会话 */

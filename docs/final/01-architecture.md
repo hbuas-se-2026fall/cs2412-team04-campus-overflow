@@ -61,6 +61,10 @@ PUT /api/v1/questions/{id}/accepted-answer
 **最终一致与幂等**
 
 - 事务性发件箱（ADR-002）：业务数据与事件同事务写入 `outbox_event`；
+- 顺序边界：同一 `partition_key`（同一聚合，Q&A 内容事件为 `question:<id>`）内严格按 `outbox_event.id` 投递，
+  只认领分区内最老的未投递行——批次之外新插入的事件也无法越过它前面的未投递事件；不同分区互不阻塞；
+- 死信：达到 `co.outbox.max-attempts` 的行成为该分区死信，默认冻结该分区（`co_outbox_blocked_partitions` 暴露），
+  由 `OutboxRelay.replayDeadLetters(partitionKey)` 清租约重放；已成功的消费者由 `processed_event` 幂等跳过，重放不产生重复投影；
 - 消费端按 `(event_id, user_id, reason)`（账本）/ `processed_event`（投影）去重，至少一次投递只生效一次；
 - 对账 FF-8：`GET /api/v1/admin/reputation/reconciliation` 校验「账户余额 = 流水之和」；
   `GET /api/v1/admin/reputation/reconciliation/points` 校验「冻结积分 = 所有 OPEN 悬赏之和」，指标 `co_reputation_points_mismatches`。

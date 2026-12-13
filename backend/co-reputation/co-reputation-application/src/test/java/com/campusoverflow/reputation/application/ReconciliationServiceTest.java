@@ -10,11 +10,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import com.campusoverflow.reputation.domain.Bounty;
+import com.campusoverflow.reputation.domain.BountyStatus;
 
 @ExtendWith(MockitoExtension.class)
 class ReconciliationServiceTest {
@@ -117,5 +121,43 @@ class ReconciliationServiceTest {
             assertThat(m.frozenPoints()).isZero();
             assertThat(m.openBountyPoints()).isEqualTo(30);
         });
+    }
+
+    @Test
+    void integrityReportsNegativeAvailableConservationAndMissingAwardLedger() {
+        ReputationAccount negative = ReputationAccount.reconstitute(1L, 0, -5, 0, -5, 0L);
+        ReputationAccount unbalanced = ReputationAccount.reconstitute(2L, 0, 90, 0, 100, 0L);
+        ReputationAccount clean = ReputationAccount.reconstitute(3L, 0, 50, 50, 150, 0L);
+        when(accounts.findAll()).thenReturn(List.of(negative, unbalanced, clean));
+        when(bounties.sumAwardedPointsBySponsor()).thenReturn(Map.of(3L, 50L));
+        Bounty awarded = Bounty.reconstitute(9L, 100L, 3L, 50, BountyStatus.AWARDED,
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-08T00:00:00Z"),
+                4L, 20L, Instant.parse("2026-12-02T00:00:00Z"));
+        when(bounties.findAwarded()).thenReturn(List.of(awarded));
+        when(ledger.findBountyAwardRefIds()).thenReturn(Set.of());
+
+        var report = reconciliationService.reconcileIntegrity();
+
+        assertThat(report.negativeAvailable()).extracting(ReconciliationService.NegativeAvailableMismatch::userId)
+                .containsExactly(1L);
+        assertThat(report.conservation()).extracting(ReconciliationService.ConservationMismatch::userId)
+                .containsExactly(2L);
+        assertThat(report.awards()).extracting(ReconciliationService.AwardMismatch::bountyId)
+                .containsExactly(9L);
+        assertThat(report.clean()).isFalse();
+    }
+
+    @Test
+    void integrityPassesWhenBalancesConserveAndAwardLedgerExists() {
+        ReputationAccount account = ReputationAccount.reconstitute(3L, 0, 50, 50, 150, 0L);
+        when(accounts.findAll()).thenReturn(List.of(account));
+        when(bounties.sumAwardedPointsBySponsor()).thenReturn(Map.of(3L, 50L));
+        Bounty awarded = Bounty.reconstitute(9L, 100L, 3L, 50, BountyStatus.AWARDED,
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-08T00:00:00Z"),
+                4L, 20L, Instant.parse("2026-12-02T00:00:00Z"));
+        when(bounties.findAwarded()).thenReturn(List.of(awarded));
+        when(ledger.findBountyAwardRefIds()).thenReturn(Set.of(9L));
+
+        assertThat(reconciliationService.reconcileIntegrity().clean()).isTrue();
     }
 }

@@ -7,7 +7,9 @@ public enum Role {
     STUDENT("学生"),
     TA("助教"),
     TEACHER("教师"),
-    ADMIN("管理员");
+    ADMIN("管理员"),
+    /** 系统内置的 AI 助教账号：不参与登录/声誉/徽章/悬赏/排行榜。 */
+    AI("AI 助教");
 
     private final String label;
 

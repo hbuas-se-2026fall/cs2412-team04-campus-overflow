@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import { BountyDialog } from '../components/BountyDialog';
+import { ReportButton } from '../components/ReportButton';
+import { RichHtml } from '../components/RichHtml';
 import { errorKind, errorMessage } from '../errors';
 import { confirmDestructive } from '../lib/confirm';
 import type { Answer, Comment, QuestionDetail } from '../types';
 
 type PageState = 'loading' | 'ok' | 'notfound' | 'forbidden' | 'error';
+
+const AI_POLL_INTERVAL_MS = 2500;
+const AI_POLL_MAX_TICKS = 16;
+const NEW_QUESTION_WINDOW_MS = 45_000;
 
 export function QuestionDetailPage() {
   const { id } = useParams();
@@ -16,10 +22,13 @@ export function QuestionDetailPage() {
   const parsedId = Number(id);
   const questionId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : Number.NaN;
   const navigate = useNavigate();
+  const location = useLocation();
   const { me } = useAuth();
+  const justAsked = Boolean((location.state as { justAsked?: boolean } | null)?.justAsked);
 
   const [q, setQ] = useState<QuestionDetail | null>(null);
   const [state, setState] = useState<PageState>('loading');
+  const [aiPolling, setAiPolling] = useState(false);
   const [related, setRelated] = useState<
     { id: number; title: string; answerCount: number; accepted: boolean; similarity: number }[]
   >([]);
@@ -65,12 +74,57 @@ export function QuestionDetailPage() {
       .catch((e: unknown) => setRelatedError(errorMessage(e)));
   }, [load, questionId, relatedReloadKey]);
 
-  /** 所有写操作统一走这里：失败时把业务码翻成中文，成功后重新拉一次详情（不计浏览）。 */
-  const act = async (fn: () => Promise<unknown>) => {
+  // 新发布的问题若尚未出现 AI 参考回答，在短窗口内静默轮询刷新（不计浏览、不闪烁加载骨架）。
+  const hasAiAnswer = q?.answers.some((a) => a.aiGenerated) ?? false;
+  const qCreatedAt = q?.createdAt;
+  useEffect(() => {
+    if (state !== 'ok' || !Number.isFinite(questionId) || !qCreatedAt || hasAiAnswer) {
+      setAiPolling(false);
+      return;
+    }
+    const ageMs = Date.now() - Date.parse(qCreatedAt);
+    const shouldPoll = justAsked || (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < NEW_QUESTION_WINDOW_MS);
+    if (!shouldPoll) {
+      setAiPolling(false);
+      return;
+    }
+    let cancelled = false;
+    let ticks = 0;
+    setAiPolling(true);
+    const timer = window.setInterval(() => {
+      ticks += 1;
+      api
+        .question(questionId, false)
+        .then((fresh) => {
+          if (cancelled) return;
+          setQ(fresh);
+          if (fresh.answers.some((a) => a.aiGenerated) || ticks >= AI_POLL_MAX_TICKS) {
+            window.clearInterval(timer);
+            setAiPolling(false);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (ticks >= AI_POLL_MAX_TICKS) {
+            window.clearInterval(timer);
+            setAiPolling(false);
+          }
+        });
+    }, AI_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [state, questionId, qCreatedAt, hasAiAnswer, justAsked]);
+
+  /** 所有写操作统一走这里：失败时把业务码翻成中文，成功后默认重新拉一次详情（不计浏览）。 */
+  const act = async (fn: () => Promise<unknown>, reloadAfter = true) => {
     setError('');
     try {
       await fn();
-      load(false);
+      if (reloadAfter) {
+        load(false);
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -131,6 +185,15 @@ export function QuestionDetailPage() {
 
   // ---- 权限全部来自后端 permissions，前端不写死角色 ----
   const { canEdit, canDelete, canAccept, canManage } = q.permissions;
+  // 回答层次排序：已采纳答案始终置顶；其余人工回答优先于 AI 参考回答，保留后端同组顺序。
+  const sortedAnswers = [...q.answers].sort((a, b) => {
+    const aAcc = q.acceptedAnswerId === a.id || a.accepted ? 1 : 0;
+    const bAcc = q.acceptedAnswerId === b.id || b.accepted ? 1 : 0;
+    if (aAcc !== bAcc) return bAcc - aAcc;
+    const aAi = a.aiGenerated ? 1 : 0;
+    const bAi = b.aiGenerated ? 1 : 0;
+    return aAi - bAi;
+  });
 
   return (
     <div className="layout">
@@ -176,7 +239,7 @@ export function QuestionDetailPage() {
             </div>
             <div className="body">
               {/* 正文由后端渲染并经 commonmark + OWASP Sanitizer 双重净化 */}
-              <div dangerouslySetInnerHTML={{ __html: q.bodyHtml }} />
+              <RichHtml html={q.bodyHtml} />
               <div className="tagrow">
                 {q.tags.map((t) => (
                   <span key={t} className="tag">
@@ -185,22 +248,29 @@ export function QuestionDetailPage() {
                 ))}
               </div>
 
-              <div className="actions">
-                {canEdit && <button onClick={() => setEditing(true)}>编辑问题</button>}
-                {canDelete && (
-                  <button
-                    className="danger"
-                    onClick={() => {
-                      if (!confirmDestructive('删除后不可恢复，确定删除这个问题吗？')) return;
-                      void act(async () => {
-                        await api.deleteQuestion(q.id);
-                        navigate('/');
-                      });
-                    }}
-                  >
-                    删除问题
-                  </button>
-                )}
+              {(canEdit || canDelete || me) && (
+                <div className="actions">
+                  {canEdit && <button onClick={() => setEditing(true)}>编辑问题</button>}
+                  {canDelete && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        if (!confirmDestructive('删除后不可恢复，确定删除这个问题吗？')) return;
+                        void act(async () => {
+                          await api.deleteQuestion(q.id);
+                          navigate('/');
+                        }, false);
+                      }}
+                    >
+                      删除问题
+                    </button>
+                  )}
+                  {me && <ReportButton targetType="QUESTION" targetId={q.id} />}
+                </div>
+              )}
+
+              {/* 悬赏区放在操作按钮下方，避免 .actions flex 拉伸旁边的「编辑问题」按钮 */}
+              <div className="question-bounty">
                 {/* FE-06：后端 GET /questions/{id}/bounty 是公开的，user-guide 也说详情页显示悬赏，
                     因此组件对所有人渲染；"能否发起"由 canOpen(=canManage) 单独控制 */}
                 <BountyDialog
@@ -225,8 +295,15 @@ export function QuestionDetailPage() {
         )}
 
         <h2>{q.answerCount} 个回答</h2>
-        {q.answers.length === 0 && <p className="muted">还没有回答。第一个回答的人往往能拿到最高票。</p>}
-        {q.answers.map((a) => (
+        {aiPolling && (
+          <p className="ai-pending-notice" role="status">
+            AI 助教正在生成参考解答，页面将自动刷新…
+          </p>
+        )}
+        {q.answers.length === 0 && !aiPolling && (
+          <p className="muted">还没有回答。第一个回答的人往往能拿到最高票。</p>
+        )}
+        {sortedAnswers.map((a) => (
           <AnswerBlock
             key={a.id}
             answer={a}
@@ -399,21 +476,24 @@ function AnswerBlock({
   };
 
   return (
-    <div className={`post ${accepted ? 'is-accepted' : ''}`} id={`answer-${answer.id}`}>
+    <div
+      className={`post ${accepted ? 'is-accepted' : ''} ${answer.aiGenerated ? 'is-ai-answer' : ''}`}
+      id={`answer-${answer.id}`}
+    >
       <div className="votebox">
         <button
-          disabled={!canVote}
+          disabled={!canVote || answer.aiGenerated}
           className={answer.myVote === 1 ? 'active' : ''}
-          title={canVote ? '赞成' : '登录后可投票'}
+          title={answer.aiGenerated ? 'AI 助教回答不参与投票' : canVote ? '赞成' : '登录后可投票'}
           onClick={() => onAct(() => api.vote('ANSWER', answer.id, answer.myVote === 1 ? 0 : 1))}
         >
           ▲
         </button>
         <b>{answer.score}</b>
         <button
-          disabled={!canVote}
+          disabled={!canVote || answer.aiGenerated}
           className={answer.myVote === -1 ? 'active' : ''}
-          title={canVote ? '反对' : '登录后可投票'}
+          title={answer.aiGenerated ? 'AI 助教回答不参与投票' : canVote ? '反对' : '登录后可投票'}
           onClick={() => onAct(() => api.vote('ANSWER', answer.id, answer.myVote === -1 ? 0 : -1))}
         >
           ▼
@@ -425,6 +505,13 @@ function AnswerBlock({
         )}
       </div>
       <div className="body">
+        {accepted && <div className="accepted-banner">✔ 已采纳 · 最佳答案</div>}
+        {answer.aiGenerated && (
+          <div className="ai-answer-banner">
+            <strong>AI 参考回答</strong>
+            <span>由内置智谱 GLM 助教自动生成，仅供参考，请以任课教师或同学验证为准。</span>
+          </div>
+        )}
         {editing ? (
           <>
             <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
@@ -443,22 +530,27 @@ function AnswerBlock({
             </div>
           </>
         ) : (
-          <div dangerouslySetInnerHTML={{ __html: answer.bodyHtml }} />
+          <RichHtml html={answer.bodyHtml} />
         )}
 
         <p className="muted">
           {answer.author.displayName}
+          {answer.aiGenerated && <span className="ai-generated">AI 助教</span>}
           {answer.endorsedBy && (
             <span className="endorsed">教师认证 · {answer.endorsedBy.displayName}</span>
           )}· {new Date(answer.createdAt).toLocaleString('zh-CN')}
         </p>
 
         <div className="actions">
-          {canAccept && !question.acceptedAnswerId && (
-            <button onClick={() => onAct(() => api.accept(question.id, answer.id))}>采纳此回答</button>
+          {canAccept && !question.acceptedAnswerId && !answer.aiGenerated && (
+            <button className="btn-accept" onClick={() => onAct(() => api.accept(question.id, answer.id))}>
+              采纳此回答
+            </button>
           )}
-          {canManage && !answer.endorsedBy && (
-            <button onClick={() => onAct(() => api.endorse(answer.id))}>教师认证</button>
+          {canManage && !answer.endorsedBy && !answer.aiGenerated && (
+            <button className="btn-endorse" onClick={() => onAct(() => api.endorse(answer.id))}>
+              教师认证
+            </button>
           )}
           {/* 回答的编辑/删除同样由后端 canEdit 决定，前端不比较角色 */}
           {answer.canEdit && !editing && <button onClick={() => setEditing(true)}>编辑回答</button>}
@@ -473,6 +565,7 @@ function AnswerBlock({
               删除回答
             </button>
           )}
+          {canVote && <ReportButton targetType="ANSWER" targetId={answer.id} />}
         </div>
 
         <CommentList
@@ -567,6 +660,7 @@ function CommentList({
                 删除
               </button>
             )}
+            {canComment && <ReportButton targetType="COMMENT" targetId={c.id} />}
           </div>
           {repliesOf(c.id).map((r) => (
             <div className="comment reply" key={r.id}>
@@ -577,6 +671,7 @@ function CommentList({
                   删除
                 </button>
               )}
+              {canComment && <ReportButton targetType="COMMENT" targetId={r.id} />}
             </div>
           ))}
           {replyTo === c.id && (

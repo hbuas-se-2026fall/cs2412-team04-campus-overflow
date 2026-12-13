@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,26 @@ public class ReconciliationService {
     }
 
     public record PointsMismatch(long userId, int frozenPoints, long openBountyPoints) {
+    }
+
+    public record NegativeAvailableMismatch(long userId, int availablePoints) {
+    }
+
+    /** granted = available + frozen + 已 AWARDED 悬赏花掉的积分，三项必须相等。 */
+    public record ConservationMismatch(long userId, int grantedPoints, int availablePoints, int frozenPoints,
+                                       long awardedPoints) {
+    }
+
+    /** AWARDED 悬赏必须有对应 BOUNTY_AWARDED 奖励流水。 */
+    public record AwardMismatch(long bountyId, long sponsorId, long winnerId, int points) {
+    }
+
+    public record IntegrityReport(List<NegativeAvailableMismatch> negativeAvailable,
+                                  List<ConservationMismatch> conservation,
+                                  List<AwardMismatch> awards) {
+        public boolean clean() {
+            return negativeAvailable.isEmpty() && conservation.isEmpty() && awards.isEmpty();
+        }
     }
 
     private final ReputationAccountRepository accounts;
@@ -60,6 +81,43 @@ public class ReconciliationService {
         }
 
         return mismatches;
+    }
+
+    /**
+     * Q-68 三类完整性对账：
+     * <ol>
+     *   <li>available_points 不能为负；</li>
+     *   <li>积分守恒：granted_points = available + frozen + 已 AWARDED 悬赏花掉的积分；</li>
+     *   <li>每个 AWARDED 悬赏必须有 BOUNTY_AWARDED 奖励流水（ref_type=BOUNTY, ref_id=bounty.id）。</li>
+     * </ol>
+     */
+    @Transactional(readOnly = true)
+    public IntegrityReport reconcileIntegrity() {
+        List<ReputationAccount> all = accounts.findAll();
+        Map<Long, Long> awardedBySponsor = bounties.sumAwardedPointsBySponsor();
+        Set<Long> awardRefs = ledger.findBountyAwardRefIds();
+
+        List<NegativeAvailableMismatch> negative = new ArrayList<>();
+        List<ConservationMismatch> conservation = new ArrayList<>();
+        for (ReputationAccount account : all) {
+            if (account.availablePoints() < 0) {
+                negative.add(new NegativeAvailableMismatch(account.userId(), account.availablePoints()));
+            }
+            long awarded = awardedBySponsor.getOrDefault(account.userId(), 0L);
+            long expectedGranted = (long) account.availablePoints() + account.frozenPoints() + awarded;
+            if (account.grantedPoints() != expectedGranted) {
+                conservation.add(new ConservationMismatch(account.userId(), account.grantedPoints(),
+                        account.availablePoints(), account.frozenPoints(), awarded));
+            }
+        }
+
+        List<AwardMismatch> awards = new ArrayList<>();
+        for (var bounty : bounties.findAwarded()) {
+            if (!awardRefs.contains(bounty.id())) {
+                awards.add(new AwardMismatch(bounty.id(), bounty.sponsorId(), bounty.winnerId(), bounty.points()));
+            }
+        }
+        return new IntegrityReport(negative, conservation, awards);
     }
 
     /**

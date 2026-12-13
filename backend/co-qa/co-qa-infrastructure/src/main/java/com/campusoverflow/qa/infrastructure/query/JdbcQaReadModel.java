@@ -74,12 +74,12 @@ public class JdbcQaReadModel implements QaReadModel {
     @Override
     public List<AnswerRow> findAnswers(long questionId) {
         return jdbc.query("""
-                        SELECT id, author_id, body, score, endorsed_by, created_at, updated_at
+                        SELECT id, author_id, body, score, endorsed_by, created_at, updated_at, is_ai_generated
                         FROM qa_answer WHERE question_id = :qid AND deleted_at IS NULL
                         """, new MapSqlParameterSource("qid", questionId),
                 (rs, i) -> new AnswerRow(rs.getLong("id"), rs.getLong("author_id"), rs.getString("body"),
                         rs.getInt("score"), nullableLong(rs, "endorsed_by"), instant(rs, "created_at"),
-                        instant(rs, "updated_at")));
+                        instant(rs, "updated_at"), rs.getBoolean("is_ai_generated")));
     }
 
     @Override

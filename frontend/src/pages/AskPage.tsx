@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { errorMessage } from '../errors';
-import { useAuth } from '../auth';
+import { useAuth } from '../auth-context';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 
 type BodyMode = 'edit' | 'preview' | 'split';
@@ -43,7 +43,7 @@ export function AskPage() {
         body,
         tags: tagList,
       });
-      navigate(`/questions/${id}`);
+      navigate(`/questions/${id}`, { state: { justAsked: true } });
     } catch (e) {
       setError(errorMessage(e));
     }
